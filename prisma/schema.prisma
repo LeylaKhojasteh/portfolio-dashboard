@@ -1,0 +1,61 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model asset_holdings {
+  id          Int      @id(map: "asset_prices_pkey") @default(autoincrement())
+  asset_id    Int
+  record_date DateTime @db.Date
+  amount      Decimal  @default(0) @db.Decimal(20, 8)
+  notes       String?
+  assets      assets   @relation(fields: [asset_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "asset_prices_asset_id_fkey")
+
+  @@unique([asset_id, record_date], map: "asset_prices_asset_id_price_date_key")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model assets {
+  id                                            Int              @id @default(autoincrement())
+  name                                          String           @db.VarChar(50)
+  type                                          String           @db.VarChar(50)
+  location                                      String           @db.VarChar(50)
+  description                                   String?
+  native_currency                               String           @default("USD") @db.VarChar(10)
+  asset_holdings                                asset_holdings[]
+  transactions_transactions_to_asset_idToassets transactions[]   @relation("transactions_to_asset_idToassets")
+  transactions_transactions_asset_idToassets    transactions[]   @relation("transactions_asset_idToassets")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model market_indicators {
+  id              Int      @id @default(autoincrement())
+  indicator_date  DateTime @unique @db.Date
+  usd_to_toman    Decimal  @db.Decimal(20, 3)
+  btc_to_usd      Decimal  @db.Decimal(20, 3)
+  gold18_to_toman Decimal  @db.Decimal(20, 3)
+  notes           String?
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model transactions {
+  id                                      Int       @id @default(autoincrement())
+  asset_id                                Int
+  transaction_type                        String    @db.VarChar(20)
+  quantity                                Decimal?  @db.Decimal(20, 8)
+  price_per_unit                          Decimal?  @db.Decimal(20, 4)
+  fee                                     Decimal?  @default(0) @db.Decimal(20, 2)
+  transaction_date                        DateTime? @default(now()) @db.Timestamp(6)
+  group_id                                Int?
+  notes                                   String?
+  from_location                           String?   @db.VarChar(50)
+  to_location                             String?   @db.VarChar(50)
+  to_asset_id                             Int?
+  assets_transactions_to_asset_idToassets assets?   @relation("transactions_to_asset_idToassets", fields: [to_asset_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_transactions_to_asset")
+  assets_transactions_asset_idToassets    assets    @relation("transactions_asset_idToassets", fields: [asset_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
