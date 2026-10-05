@@ -23,13 +23,15 @@ interface SeriesResponse {
 
 export async function GET() {
   try {
-    const [
-      holdings,
-      marketIndicators,
-    ] = await Promise.all([
+    const [holdings, marketIndicators] = await Promise.all([
       prisma.asset_holdings.findMany({
         orderBy: { record_date: "asc" },
-        select: { record_date: true, amount: true, assets: { select: { native_currency: true } } },
+        select: {
+          asset_id: true,
+          record_date: true,
+          amount: true,
+          assets: { select: { native_currency: true } },
+        },
       }),
       prisma.market_indicators.findMany({
         orderBy: { indicator_date: "asc" },
@@ -40,32 +42,41 @@ export async function GET() {
     const latestMarket = marketIndicators[marketIndicators.length - 1];
     const usdToToman = latestMarket ? Number(latestMarket.usd_to_toman) : 0;
 
-    const USD_NATIVE_CURRENCIES = new Set(["USD", "EUR", "BTC", "ETH", "TAO", "TON", "SUI", "USDT"]);
-    const TOMAN_NATIVE_CURRENCIES = new Set(["GOLD", "FULL_COIN", "HALF_COIN", "QUARTER_COIN", "STOCK"]);
+    const normalizeValue = (amount: number, nativeCurrency: string): number =>
+      nativeCurrency.toUpperCase() === "USD" ? amount : usdToToman > 0 ? amount / usdToToman : 0;
 
-    function normalizeValue(amount: number, nativeCurrency: string): number {
-      const upper = nativeCurrency.toUpperCase();
-      if (USD_NATIVE_CURRENCIES.has(upper)) {
-        return amount;
-      } else if (TOMAN_NATIVE_CURRENCIES.has(upper)) {
-        return usdToToman > 0 ? amount / usdToToman : 0;
-      }
-      return usdToToman > 0 ? amount / usdToToman : 0;
-    }
-
-    const portfolioByDate = new Map<string, number>();
+    /* Holdings are per-asset snapshots: one row per (asset, record_date). */
+    const perAsset = new Map<number, { date: string; amount: number; nativeCurrency: string }[]>();
     for (const h of holdings) {
-      const dateStr = h.record_date.toISOString().slice(0, 10);
-      const nativeCurrency = h.assets?.native_currency ?? "USD";
-      const normalizedValue = normalizeValue(Number(h.amount), nativeCurrency);
-      portfolioByDate.set(dateStr, (portfolioByDate.get(dateStr) ?? 0) + normalizedValue);
+      const entry = {
+        date: h.record_date.toISOString().slice(0, 10),
+        amount: Number(h.amount),
+        nativeCurrency: h.assets?.native_currency ?? "USD",
+      };
+      const rows = perAsset.get(h.asset_id) ?? [];
+      rows.push(entry);
+      perAsset.set(h.asset_id, rows);
     }
 
-    const portfolio: PortfolioPoint[] = Array.from(portfolioByDate.entries()).map(([date, value]) => ({
-      date,
-      value,
-      netFlow: 0,
-    }));
+    const allDates = [...new Set(holdings.map((h) => h.record_date.toISOString().slice(0, 10)))].sort();
+
+    /*
+     * Portfolio value on a given day = the sum of each asset's latest known
+     * amount on or before that day (forward-filled), so the series does not
+     * drop an asset that simply has no newer snapshot yet.
+     */
+    const portfolio: PortfolioPoint[] = allDates.map((date) => {
+      let value = 0;
+      for (const rows of perAsset.values()) {
+        let latest: { amount: number; nativeCurrency: string } | null = null;
+        for (const row of rows) {
+          if (row.date > date) break;
+          latest = row;
+        }
+        if (latest) value += normalizeValue(latest.amount, latest.nativeCurrency);
+      }
+      return { date, value, netFlow: 0 };
+    });
 
     const btc = marketIndicators.map((m) => Number(m.btc_to_usd));
     const rates = marketIndicators.map((m) => Number(m.usd_to_toman));
@@ -94,8 +105,8 @@ export async function GET() {
         portfolioValueToman,
         monthlyGrowth,
         monthlyPnl,
-        usdTomanRate: latestMarket?.usd_to_toman ? Number(latestMarket.usd_to_toman) : 0,
-        bitcoinPrice: latestMarket?.btc_to_usd ? Number(latestMarket.btc_to_usd) : 0,
+        usdTomanRate: latestMarket ? Number(latestMarket.usd_to_toman) : 0,
+        bitcoinPrice: latestMarket ? Number(latestMarket.btc_to_usd) : 0,
       },
     };
 

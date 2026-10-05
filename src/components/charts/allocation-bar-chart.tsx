@@ -32,10 +32,11 @@ export function AllocationBarChart({ data, currency }: AllocationBarChartProps) 
           <YAxis
             type="category"
             dataKey="label"
-            width={46}
+            width={62}
             tickLine={false}
             axisLine={false}
-            tick={{ fill: CHART_TOKENS.axisStrong, fontSize: 12, fontWeight: 700 }}
+            tick={{ fill: CHART_TOKENS.axisStrong, fontSize: 11, fontWeight: 700 }}
+            tickFormatter={(value: string) => (value.length > 9 ? `${value.slice(0, 8)}…` : value)}
           />
           <Tooltip
             content={<AllocationTooltip currency={currency} />}

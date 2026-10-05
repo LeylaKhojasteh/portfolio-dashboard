@@ -181,7 +181,7 @@ export function AllocationSliceTooltip({
   const t = useTranslate();
   return (
     <TooltipSurface
-      title={slice.displayName}
+      title={slice.label}
       rows={[
         {
           label: t("tooltip.allocation"),
@@ -190,6 +190,7 @@ export function AllocationSliceTooltip({
         },
         { label: t("tooltip.value"), value: displayAmount(slice.value, currency) },
       ]}
+      footer={slice.location || undefined}
     />
   );
 }

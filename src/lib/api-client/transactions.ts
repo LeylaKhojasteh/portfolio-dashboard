@@ -1,8 +1,9 @@
 export interface TransactionApiDto {
   id: number;
-  asset: string;
+  /** Translated asset name only — never includes the location. */
   assetDisplayName: string;
-  symbol: string;
+  /** Translated generic storage category (Wallet / Exchange / Broker / Vault / Home). */
+  location: string;
   type: "BUY" | "SELL" | "TRANSFER" | "DEPOSIT" | "WITHDRAW";
   amount: number;
   value: number;
@@ -15,8 +16,7 @@ export async function getTransactions(limit?: number, assetId?: number, language
   if (assetId !== undefined) params.set("assetId", String(assetId));
   params.set("lang", language);
 
-  const url = `/api/transactions${params.toString() ? `?${params.toString()}` : ""}`;
-  const res = await fetch(url, { next: { revalidate: 30 } });
+  const res = await fetch(`/api/transactions?${params.toString()}`, { next: { revalidate: 30 } });
   if (!res.ok) throw new Error("Failed to fetch transactions");
   const json = await res.json();
   return json.data;

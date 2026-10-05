@@ -60,8 +60,10 @@ export interface PortfolioPoint {
 export interface AllocationSlice {
   id: PaletteKey;
   assetId: number;
+  /** Translated asset name only — never concatenated with the location. */
   label: string;
-  displayName: string;
+  /** Translated generic storage category, shown separately from the name. */
+  location: string;
   /** Share of the portfolio, in percent. */
   percentage: number;
   /** Notional value in USD. */

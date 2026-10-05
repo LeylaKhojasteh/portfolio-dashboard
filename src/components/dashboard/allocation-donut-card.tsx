@@ -2,7 +2,7 @@
 
 import type { PaletteKey } from "@/lib/chart-theme";
 import { useDashboardPreferences } from "@/components/layout/dashboard-preferences";
-import { useTranslate } from "@/components/layout/locale-provider";
+import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { formatMoney, formatNumber, toToman } from "@/lib/format";
 import { AllocationDonutChart } from "@/components/charts/allocation-donut-chart";
 import { AssetIcon } from "@/components/ui/asset-icon";
@@ -13,6 +13,7 @@ import { getAnalytics, type AllocationSliceApiDto as Slice } from "@/lib/api-cli
 /** Row 2 right — donut of weights plus a colour-matched, column-aligned legend. */
 export function AllocationDonutCard() {
   const t = useTranslate();
+  const { locale } = useLocale();
   const { currency } = useDashboardPreferences();
   const money = (usd: number) =>
     formatMoney(currency === "USD" ? usd : toToman(usd), currency, { compact: currency === "TOMAN" });
@@ -23,8 +24,11 @@ export function AllocationDonutCard() {
 
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true);
+    setError(null);
 
-    getAnalytics()
+    getAnalytics(locale)
       .then((data) => {
         if (!cancelled) {
           setSlices(data.allocation);
@@ -41,7 +45,7 @@ export function AllocationDonutCard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [locale]);
 
   if (loading) {
     return (
@@ -83,11 +87,19 @@ export function AllocationDonutCard() {
           {slices.map((slice) => (
             <li
               key={slice.assetId}
+              title={slice.location ? `${slice.label} · ${slice.location}` : slice.label}
               className="grid grid-cols-[1fr_48px_76px] items-center gap-2 px-4 py-1 transition-colors hover:bg-accent-soft/50"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <AssetIcon assetId={slice.id as PaletteKey} size={16} />
-                <span className="truncate text-[11px] font-medium tracking-tight text-ink">{slice.displayName}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-[11px] leading-[1.15] font-medium tracking-tight text-ink">
+                    {slice.label}
+                  </span>
+                  <span className="block truncate text-[9px] leading-[1.15] text-ink-faint">
+                    {slice.location || "—"}
+                  </span>
+                </span>
               </span>
               <span className="numeric text-end text-[11px] text-ink-muted">
                 {formatNumber(slice.percentage, { digits: 1 })}%

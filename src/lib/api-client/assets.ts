@@ -2,10 +2,12 @@ import type { Currency } from "@/types";
 
 export interface AssetApiDto {
   id: number;
+  /** Raw name from the DB. */
   name: string;
+  /** Translated asset name only — never includes the location. */
   displayName: string;
-  symbol: string;
-  quantity: number | null;
+  /** Translated generic storage category (Wallet / Exchange / Broker / Vault / Home). */
+  location: string;
   nativeCurrency: Currency;
   value: number;
   nativeValue: number;
@@ -16,8 +18,8 @@ export interface AssetApiDto {
   paletteKey: string;
 }
 
-export async function getAssets(): Promise<AssetApiDto[]> {
-  const res = await fetch("/api/assets", { next: { revalidate: 60 } });
+export async function getAssets(language: "EN" | "FA" = "EN"): Promise<AssetApiDto[]> {
+  const res = await fetch(`/api/assets?lang=${language}`, { next: { revalidate: 60 } });
   if (!res.ok) throw new Error("Failed to fetch assets");
   const json = await res.json();
   return json.data;

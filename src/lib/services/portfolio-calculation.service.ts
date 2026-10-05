@@ -1,16 +1,10 @@
 import { assetRepository } from "@/lib/repositories/asset.repository";
 import { marketRepository } from "@/lib/repositories/market.repository";
+import { translateLocation, type Language } from "@/lib/i18n/locations";
+import type { PortfolioAllocationItem } from "@/lib/dto/portfolio.dto";
 import type { Currency } from "@/types";
 
-export interface PortfolioAllocationItem {
-  assetId: number;
-  name: string;
-  displayName: string;
-  weight: number;
-  valueUsd: number;
-  nativeValue: number;
-  nativeCurrency: Currency;
-}
+export type { PortfolioAllocationItem };
 
 export interface PortfolioCalculationResult {
   totalValueUsd: number;
@@ -20,24 +14,18 @@ export interface PortfolioCalculationResult {
   allocation: PortfolioAllocationItem[];
 }
 
-const USD_NATIVE_CURRENCIES = new Set(["USD", "EUR", "BTC", "ETH", "TAO", "TON", "SUI", "USDT"]);
-const TOMAN_NATIVE_CURRENCIES = new Set(["GOLD", "FULL_COIN", "HALF_COIN", "QUARTER_COIN", "STOCK"]);
-
+/** The DB stores native_currency as "USD" or "TOMAN". */
 function isUsdNative(nativeCurrency: string): boolean {
-  return USD_NATIVE_CURRENCIES.has(nativeCurrency.toUpperCase());
+  return nativeCurrency.toUpperCase() === "USD";
 }
 
-function isTomanNative(nativeCurrency: string): boolean {
-  return TOMAN_NATIVE_CURRENCIES.has(nativeCurrency.toUpperCase());
-}
-
-export async function calculatePortfolio(): Promise<PortfolioCalculationResult> {
+export async function calculatePortfolio(language: Language = "EN"): Promise<PortfolioCalculationResult> {
   const [assetsWithHoldings, latestMarket] = await Promise.all([
-    assetRepository.getAssetsWithLatestHolding(),
+    assetRepository.getAssetsWithLatestHolding(language),
     marketRepository.getLatestMarketIndicators(),
   ]);
 
-  const usdToToman = latestMarket ? Number(latestMarket.usdToToman) : 0;
+  const usdToToman = latestMarket ? latestMarket.usdToToman : 0;
   const indicatorDate = latestMarket ? latestMarket.indicatorDate : null;
 
   const allocation: PortfolioAllocationItem[] = [];
@@ -49,35 +37,27 @@ export async function calculatePortfolio(): Promise<PortfolioCalculationResult> 
     const nativeCurrency = asset.nativeCurrency as Currency;
 
     let valueUsd = 0;
-    let nativeValue = 0;
+    const nativeValue = holdingAmount;
 
     if (isUsdNative(nativeCurrency)) {
       valueUsd = holdingAmount;
-      nativeValue = holdingAmount;
+      totalValueUsd += holdingAmount;
       if (usdToToman > 0) {
         totalValueToman += holdingAmount * usdToToman;
       }
-      totalValueUsd += holdingAmount;
-    } else if (isTomanNative(nativeCurrency)) {
-      nativeValue = holdingAmount;
-      if (usdToToman > 0) {
-        valueUsd = holdingAmount / usdToToman;
-        totalValueUsd += valueUsd;
-      }
+    } else if (usdToToman > 0) {
+      valueUsd = holdingAmount / usdToToman;
+      totalValueUsd += valueUsd;
       totalValueToman += holdingAmount;
     } else {
-      nativeValue = holdingAmount;
-      if (usdToToman > 0) {
-        valueUsd = holdingAmount / usdToToman;
-        totalValueUsd += valueUsd;
-        totalValueToman += holdingAmount;
-      }
+      totalValueToman += holdingAmount;
     }
 
     allocation.push({
       assetId: asset.id,
       name: asset.name,
       displayName: asset.displayName,
+      location: translateLocation(asset.location, language),
       weight: 0,
       valueUsd,
       nativeValue,

@@ -1,82 +1,160 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
-import { portfolioService } from "@/lib/services/portfolio.service";
+import { useLocale, useTranslate } from "@/components/layout/locale-provider";
+import { formatDay, formatNumber } from "@/lib/format";
+import {
+  getAnalytics,
+  type AnalyticsApiResponse,
+} from "@/lib/api-client/analytics";
+import type { TransactionType } from "@/types";
 
-export default async function AnalyticsPage() {
-  const [allocation, recentActivity, marketOverview] = await Promise.all([
-    portfolioService.getAssetAllocation(),
-    portfolioService.getRecentActivity(50),
-    portfolioService.getMarketOverview(),
-  ]);
+function AnalyticsPageContent() {
+  const t = useTranslate();
+  const { locale, numericIntl } = useLocale();
 
-  const totalValue = allocation.reduce((sum, a) => sum + a.valueUsd, 0);
-  const slices = allocation.map((item) => ({
-    id: item.name,
-    label: item.name,
-    percentage: totalValue > 0 ? (item.valueUsd / totalValue) * 100 : 0,
-    value: item.valueUsd,
-  }));
+  const [data, setData] = useState<AnalyticsApiResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true);
+    setError(null);
+
+    getAnalytics(locale)
+      .then((result) => {
+        if (!cancelled) {
+          setData(result);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError("Failed to load analytics");
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [locale]);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center rounded-xl border border-line bg-surface px-4 py-10 text-[11px] text-ink-muted">
+        {"Loading..."}
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="flex items-center justify-center rounded-xl border border-line bg-surface px-4 py-10 text-[11px] text-negative">
+        {error ?? "No data"}
+      </div>
+    );
+  }
+
+  const allocation = data.allocation;
+  const recentActivity = data.recentActivity;
+  const marketOverview = data.marketOverview;
 
   return (
-    <DashboardShell>
-      <div className="grid grid-cols-1 gap-3">
-        <section className="rounded-xl border border-line bg-surface p-4">
-          <h2 className="mb-3 text-[13px] font-semibold tracking-tight text-ink">Allocation</h2>
-          <div className="space-y-2">
-            {slices.map((item) => (
-              <div key={item.id} className="flex items-center justify-between">
-                <span className="text-[11px] text-ink-muted">{item.label}</span>
-                <span className="text-[11px] font-medium text-ink">
-                  {item.percentage.toFixed(1)}%
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-xl border border-line bg-surface p-4">
-          <h2 className="mb-3 text-[13px] font-semibold tracking-tight text-ink">Recent Activity</h2>
-          <div className="space-y-2">
-            {recentActivity.map((tx) => (
-              <div key={tx.id} className="flex items-center justify-between">
-                <span className="text-[11px] text-ink-muted">
-                  {tx.transactionType} · Asset #{tx.assetId}
-                </span>
-                <span className="text-[11px] font-medium text-ink">
-                  {tx.transactionDate ? new Date(tx.transactionDate).toLocaleDateString() : "—"}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-xl border border-line bg-surface p-4">
-          <h2 className="mb-3 text-[13px] font-semibold tracking-tight text-ink">Market Overview</h2>
-          {marketOverview ? (
-            <div className="grid grid-cols-3 gap-4">
-              <div>
-                <span className="text-[10px] text-ink-faint">USD/TOMAN</span>
-                <p className="numeric text-[12px] font-semibold text-ink">
-                  {Number(marketOverview.usdToToman).toLocaleString()}
-                </p>
-              </div>
-              <div>
-                <span className="text-[10px] text-ink-faint">BTC/USD</span>
-                <p className="numeric text-[12px] font-semibold text-ink">
-                  {Number(marketOverview.btcToUsd).toLocaleString()}
-                </p>
-              </div>
-              <div>
-                <span className="text-[10px] text-ink-faint">GOLD/TOMAN</span>
-                <p className="numeric text-[12px] font-semibold text-ink">
-                  {Number(marketOverview.gold18ToToman).toLocaleString()}
-                </p>
-              </div>
+    <div className="grid grid-cols-1 gap-3">
+      <section className="rounded-xl border border-line bg-surface p-4">
+        <h2 className="mb-3 text-[13px] font-semibold tracking-tight text-ink">{t("allocation.title")}</h2>
+        <div className="space-y-2">
+          {allocation.map((item) => (
+            <div key={item.assetId} className="flex items-center justify-between">
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className="truncate text-[11px] font-medium text-ink">{item.label}</span>
+                <span className="truncate text-[10px] text-ink-faint">{item.location || "—"}</span>
+              </span>
+              <span className="numeric text-[11px] font-medium text-ink">
+                {formatNumber(item.percentage, { digits: 1 })}%
+              </span>
             </div>
-          ) : (
-            <p className="text-[11px] text-ink-muted">No market data available</p>
-          )}
-        </section>
-      </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-line bg-surface p-4">
+        <h2 className="mb-3 text-[13px] font-semibold tracking-tight text-ink">{t("activity.title")}</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-start">
+            <thead>
+              <tr className="border-b border-line-soft">
+                <th scope="col" className="th-eyebrow px-2 py-1 text-start">
+                  {t("activity.colAsset")}
+                </th>
+                <th scope="col" className="th-eyebrow px-2 py-1 text-start">
+                  {t("activity.colLocation")}
+                </th>
+                <th scope="col" className="th-eyebrow px-2 py-1 text-start">
+                  {t("activity.colDate")}
+                </th>
+                <th scope="col" className="th-eyebrow px-2 py-1 text-start">
+                  {t("activity.colType")}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentActivity.map((tx) => (
+                <tr key={tx.id} className="border-b border-line-soft last:border-b-0">
+                  <td className="px-2 py-1.5 text-[11px] font-medium text-ink">{tx.assetDisplayName}</td>
+                  <td className="px-2 py-1.5 text-[11px] text-ink-muted">{tx.location || "—"}</td>
+                  <td className="numeric px-2 py-1.5 text-[11px] text-ink-muted">
+                    {formatDay(tx.date, numericIntl)}
+                  </td>
+                  <td className="px-2 py-1.5 text-[11px] text-ink-muted">
+                    {t(`activity.types.${tx.type as TransactionType}`)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-line bg-surface p-4">
+        <h2 className="mb-3 text-[13px] font-semibold tracking-tight text-ink">Market Overview</h2>
+        {marketOverview ? (
+          <div className="grid grid-cols-3 gap-4">
+            <div>
+              <span className="text-[10px] text-ink-faint">USD/TOMAN</span>
+              <p className="numeric text-[12px] font-semibold text-ink">
+                {formatNumber(marketOverview.usdToToman)}
+              </p>
+            </div>
+            <div>
+              <span className="text-[10px] text-ink-faint">BTC/USD</span>
+              <p className="numeric text-[12px] font-semibold text-ink">
+                {formatNumber(marketOverview.btcToUsd)}
+              </p>
+            </div>
+            <div>
+              <span className="text-[10px] text-ink-faint">GOLD/TOMAN</span>
+              <p className="numeric text-[12px] font-semibold text-ink">
+                {formatNumber(marketOverview.gold18ToToman)}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p className="text-[11px] text-ink-muted">No market data available</p>
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default function AnalyticsPage() {
+  return (
+    <DashboardShell>
+      <AnalyticsPageContent />
     </DashboardShell>
   );
 }

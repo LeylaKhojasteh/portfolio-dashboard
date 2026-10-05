@@ -21,13 +21,14 @@ const TYPE_TONES: Record<TransactionType, BadgeTone> = {
 const PREVIEW_COUNT = 10;
 
 const COLUMN_HEADERS = [
-  { key: "activity.colAsset", className: "w-[31%] px-3 text-start" },
-  { key: "activity.colDate", className: "w-[22%] px-2 text-start" },
-  { key: "activity.colType", className: "w-[23%] px-2 text-start" },
-  { key: "activity.colAmount", className: "w-[24%] px-3 text-end" },
+  { key: "activity.colAsset", className: "w-[26%] px-3 text-start" },
+  { key: "activity.colLocation", className: "w-[17%] px-2 text-start" },
+  { key: "activity.colDate", className: "w-[19%] px-2 text-start" },
+  { key: "activity.colType", className: "w-[18%] px-2 text-start" },
+  { key: "activity.colAmount", className: "w-[20%] px-3 text-end" },
 ] as const;
 
-/** Compact ledger preview — Asset | Date | Type | Amount. */
+/** Compact ledger preview — Asset | Location | Date | Type | Amount. */
 export function TransactionsCard() {
   const t = useTranslate();
   const { locale, numericIntl } = useLocale();
@@ -41,6 +42,9 @@ export function TransactionsCard() {
 
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true);
+    setError(null);
 
     getTransactions(PREVIEW_COUNT, undefined, locale)
       .then((data) => {
@@ -109,7 +113,7 @@ export function TransactionsCard() {
         }
       />
 
-      {/* Phone: a stacked ledger row keeps date, type and amount readable. */}
+      {/* Phone: asset and location stack on their own lines. */}
       <ul className="-mt-1 flex-1 divide-y divide-line-soft sm:hidden">
         {rows.map((transaction) => (
           <li key={transaction.id} className="flex items-center gap-3 px-4 py-2.5">
@@ -117,9 +121,9 @@ export function TransactionsCard() {
               <span className="block truncate text-[13px] leading-tight font-medium tracking-tight text-ink">
                 {transaction.assetDisplayName}
               </span>
-              <span className="numeric mt-0.5 block truncate text-[10.5px] leading-tight text-ink-faint">
-                {formatDay(transaction.date, numericIntl)} · {formatQuantity(transaction.amount)}{" "}
-                {transaction.symbol}
+              <span className="mt-0.5 block truncate text-[10.5px] leading-tight text-ink-faint">
+                {transaction.location || "—"} · {formatDay(transaction.date, numericIntl)} ·{" "}
+                {formatQuantity(transaction.amount)}
               </span>
             </span>
             <span className="shrink-0 text-end">
@@ -136,7 +140,7 @@ export function TransactionsCard() {
         ))}
       </ul>
 
-      {/* Tablet and up: the four-column ledger. */}
+      {/* Tablet and up: the five-column ledger. */}
       <div className="-mt-1 hidden flex-1 overflow-x-auto sm:block">
         <table className="w-full min-w-[340px] border-collapse">
           <thead>
@@ -155,14 +159,16 @@ export function TransactionsCard() {
                 className="border-b border-line-soft transition-colors last:border-b-0 hover:bg-accent-soft/50"
               >
                 <td className="px-3 py-[3px]">
-                  <span className="block min-w-0">
-                    <span className="block truncate text-[11px] leading-[1.1] font-medium tracking-tight text-ink">
-                      {transaction.assetDisplayName}
-                    </span>
-                    <span className="numeric block text-[9px] leading-[1.15] whitespace-nowrap text-ink-faint">
-                      {formatQuantity(transaction.amount)} {transaction.symbol}
-                    </span>
+                  <span className="block truncate text-[11px] leading-[1.1] font-medium tracking-tight text-ink">
+                    {transaction.assetDisplayName}
                   </span>
+                </td>
+
+                <td
+                  className="truncate px-2 py-[3px] text-[10.5px] leading-[1.1] whitespace-nowrap text-ink-muted"
+                  title={transaction.location || undefined}
+                >
+                  {transaction.location || "—"}
                 </td>
 
                 <td className="numeric px-2 py-[3px] text-[10.5px] leading-[1.1] whitespace-nowrap text-ink-muted">

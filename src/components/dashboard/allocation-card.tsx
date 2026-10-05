@@ -1,7 +1,7 @@
 "use client";
 
 import { useDashboardPreferences } from "@/components/layout/dashboard-preferences";
-import { useTranslate } from "@/components/layout/locale-provider";
+import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { AllocationBarChart } from "@/components/charts/allocation-bar-chart";
 import { AllocationStackBar } from "@/components/charts/allocation-stack-bar";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { getAnalytics, type AllocationSliceApiDto as Slice } from "@/lib/api-cli
 /** Row 3 left — stacked share strip above the ranked horizontal bars. */
 export function AllocationCard() {
   const t = useTranslate();
+  const { locale } = useLocale();
   const { currency } = useDashboardPreferences();
 
   const [slices, setSlices] = useState<Slice[]>([]);
@@ -19,8 +20,11 @@ export function AllocationCard() {
 
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLoading(true);
+    setError(null);
 
-    getAnalytics()
+    getAnalytics(locale)
       .then((data) => {
         if (!cancelled) {
           setSlices(data.allocation);
@@ -37,7 +41,7 @@ export function AllocationCard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [locale]);
 
   if (loading) {
     return (

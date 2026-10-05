@@ -58,59 +58,6 @@ export function toPaletteKey(nameOrType: string): PaletteKey {
   return "usdt";
 }
 
-export type AssetLocale = "EN" | "FA";
-
-export interface AssetDisplayNames {
-  en: string;
-  fa: string;
-}
-
-export const ASSET_DISPLAY_NAMES: Record<string, AssetDisplayNames> = {
-  USDT: { en: "USDT", fa: "تتر" },
-  "تتر": { en: "USDT", fa: "تتر" },
-  "دلار": { en: "USDT", fa: "تتر" },
-  BTC: { en: "BTC", fa: "بیت کوین" },
-  "بیت کوین": { en: "BTC", fa: "بیت کوین" },
-  ETH: { en: "ETH", fa: "اتریوم" },
-  "اتریوم": { en: "ETH", fa: "اتریوم" },
-  SOL: { en: "SOL", fa: "سولانا" },
-  "سولانا": { en: "SOL", fa: "سولانا" },
-  SUI: { en: "SUI", fa: "سویی" },
-  TON: { en: "TON", fa: "تون" },
-  "تون": { en: "TON", fa: "تون" },
-  TAO: { en: "TAO", fa: "تنسور" },
-  "تنسور": { en: "TAO", fa: "تنسور" },
-  GOLD: { en: "GOLD", fa: "طلا" },
-  "طلا": { en: "GOLD", fa: "طلا" },
-  "تمام سکه": { en: "Full Coin", fa: "تمام سکه" },
-  "نیم سکه": { en: "Half Coin", fa: "نیم سکه" },
-  "سهام": { en: "Iran Stock", fa: "سهام ایران" },
-  "بورس": { en: "Iran Stock", fa: "سهام ایران" },
-  "Euro": { en: "Euro Cash", fa: "یورو نقد" },
-  "یورو": { en: "Euro Cash", fa: "یورو نقد" },
-};
-
-export function getAssetDisplayName(rawName: string, locale: AssetLocale): string {
-  const entry = ASSET_DISPLAY_NAMES[rawName];
-  if (entry) return locale === "FA" ? entry.fa : entry.en;
-
-  const lower = rawName.toLowerCase();
-  for (const [key, value] of Object.entries(ASSET_DISPLAY_NAMES)) {
-    if (key.toLowerCase() === lower) {
-      return locale === "FA" ? value.fa : value.en;
-    }
-  }
-
-  return rawName;
-}
-
-export function getAssetDisplayNameFromDict(rawName: string, t: (key: string) => string): string {
-  const canonical = getAssetDisplayName(rawName, "EN");
-  const key = `assets.names.${canonical}`;
-  const translated = t(key);
-  return translated !== key ? translated : canonical;
-}
-
 export const CHART_TOKENS = {
   grid: "#d5c6ab",
   axis: "#8d8271",

@@ -3,24 +3,28 @@ import type { PaletteKey } from "@/lib/chart-theme";
 export interface AllocationSliceApiDto {
   id: PaletteKey;
   assetId: number;
+  /** Translated asset name only. */
   label: string;
-  displayName: string;
+  /** Translated generic storage category. */
+  location: string;
   percentage: number;
   value: number;
   color: string;
 }
 
+export interface RecentActivityItem {
+  id: number;
+  assetDisplayName: string;
+  location: string;
+  type: "BUY" | "SELL" | "TRANSFER" | "DEPOSIT" | "WITHDRAW";
+  amount: number;
+  value: number;
+  date: string;
+}
+
 export interface AnalyticsApiResponse {
   allocation: AllocationSliceApiDto[];
-  recentActivity: {
-    id: number;
-    asset: string;
-    symbol: string;
-    type: "BUY" | "SELL" | "TRANSFER" | "DEPOSIT" | "WITHDRAW";
-    amount: number;
-    value: number;
-    date: string;
-  }[];
+  recentActivity: RecentActivityItem[];
   marketOverview: {
     id: number;
     indicatorDate: Date;
@@ -31,8 +35,8 @@ export interface AnalyticsApiResponse {
   } | null;
 }
 
-export async function getAnalytics(): Promise<AnalyticsApiResponse> {
-  const res = await fetch("/api/analytics", { next: { revalidate: 30 } });
+export async function getAnalytics(language: "EN" | "FA" = "EN"): Promise<AnalyticsApiResponse> {
+  const res = await fetch(`/api/analytics?lang=${language}`, { next: { revalidate: 30 } });
   if (!res.ok) throw new Error("Failed to fetch analytics data");
   const json = await res.json();
   return json.data;

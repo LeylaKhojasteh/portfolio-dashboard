@@ -10,7 +10,10 @@ export interface PortfolioSummaryDto {
 export interface PortfolioAllocationItem {
   assetId: number;
   name: string;
+  /** Translated asset name only — never concatenated with the location. */
   displayName: string;
+  /** Translated generic storage category (Wallet / Exchange / Broker / Vault / Home). */
+  location: string;
   weight: number;
   valueUsd: number;
   nativeValue: number;

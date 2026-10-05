@@ -1,30 +1,30 @@
+export type Language = "EN" | "FA";
+
+/**
+ * Central asset-name translation (server side).
+ * Persian source names → English display names. FA mode passes the name through.
+ */
 const assetTranslations: Record<string, string> = {
-  طلا: "Gold",
+  "بیت کوین": "Bitcoin",
+  "بیتک": "Bitcoin",
+  "اتریوم": "Ethereum",
+  "سولانا": "Solana",
+  "سویی": "Sui",
+  "تون": "Toncoin",
+  "تنسور": "Bittensor",
+  "تتر": "USDT",
+  "دلار": "US Dollar",
+  "یورو": "Euro",
+  "طلا": "Gold",
   "تمام سکه": "Full Coin",
   "نیم سکه": "Half Coin",
   "ربع سکه": "Quarter Coin",
-  "دلار": "US Dollar",
-  یورو: "Euro",
-  تتر: "USDT",
-  "بیت کوین": "Bitcoin",
-  بیتک: "Bitcoin",
-  اتریوم: "Ethereum",
-  سولانا: "Solana",
-  سویی: "Sui",
-  تون: "Toncoin",
-  تنسور: "Bittensor",
-  سهام: "Iran Stock",
-  بورس: "Iran Stock",
+  "سهام": "Iran Stock",
+  "بورس": "Iran Stock",
 };
 
-const locationTranslations: Record<string, string> = {
-  صرافی: "Exchange",
-  ولت: "Wallet",
-  کارگزاری: "Brokerage",
-};
-
-export function translateAssetName(name: string, language: "EN" | "FA"): string {
-  if (language === "FA") {
+export function translateAssetName(name: string, language: Language): string {
+  if (language === "FA" || !name) {
     return name;
   }
 
@@ -40,37 +40,3 @@ export function translateAssetName(name: string, language: "EN" | "FA"): string 
 
   return name;
 }
-
-export function translateLocation(location: string, language: "EN" | "FA"): string {
-  if (language === "FA") {
-    return location;
-  }
-
-  const translated = locationTranslations[location];
-  if (translated) return translated;
-
-  const lower = location.toLowerCase();
-  for (const [key, value] of Object.entries(locationTranslations)) {
-    if (key.toLowerCase() === lower) {
-      return value;
-    }
-  }
-
-  return location;
-}
-
-export function getAssetDisplayName(name: string, location: string, language: "EN" | "FA", includeLocation = false): string {
-  const translatedName = translateAssetName(name, language);
-  const translatedLocation = translateLocation(location, language);
-
-  if (includeLocation && translatedLocation && translatedLocation.trim() !== "") {
-    return `${translatedName} (${translatedLocation})`;
-  }
-
-  if (includeLocation && location && location.trim() !== "") {
-    return `${translatedName} (${location})`;
-  }
-
-  return translatedName;
-}
-

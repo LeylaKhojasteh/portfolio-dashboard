@@ -1,13 +1,14 @@
 import { prisma } from "@/lib/prisma";
 import { ok, serverError } from "@/lib/api/response";
 import { ApiError, badRequest } from "@/lib/api/errors";
-import { getAssetDisplayName } from "@/lib/i18n/assets";
+import { translateAssetName, type Language } from "@/lib/i18n/assets";
+import { translateLocation } from "@/lib/i18n/locations";
 
 type TransactionRow = {
   id: number;
   asset: string;
   assetDisplayName: string;
-  symbol: string;
+  location: string;
   type: "BUY" | "SELL" | "TRANSFER" | "DEPOSIT" | "WITHDRAW";
   amount: number;
   value: number;
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
     const limitParam = searchParams.get("limit");
     const assetIdParam = searchParams.get("assetId");
     const langParam = searchParams.get("lang");
-    const language = (langParam === "FA" ? "FA" : "EN") as "EN" | "FA";
+    const language: Language = langParam === "FA" ? "FA" : "EN";
 
     const limit = limitParam ? Number(limitParam) : undefined;
     const assetId = assetIdParam ? Number(assetIdParam) : undefined;
@@ -64,8 +65,8 @@ export async function GET(request: Request) {
       return {
         id: tx.id,
         asset: assetName,
-        assetDisplayName: getAssetDisplayName(assetName, assetLocation, language),
-        symbol: String(tx.asset_id),
+        assetDisplayName: translateAssetName(assetName, language),
+        location: translateLocation(assetLocation, language),
         type: mapType(tx.transaction_type),
         amount: quantity,
         value,
