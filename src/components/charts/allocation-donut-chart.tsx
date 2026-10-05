@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useState } from "react";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
@@ -45,7 +45,7 @@ export function AllocationDonutChart({ data, currency }: AllocationDonutChartPro
           >
             {data.map((slice) => (
               <Cell
-                key={slice.id}
+                key={slice.assetId}
                 fill={slice.color}
                 onMouseEnter={() => setIsHovered(true)}
                 onMouseLeave={() => setIsHovered(false)}

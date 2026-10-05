@@ -57,13 +57,13 @@ export function AllocationStackBar({ slices, currency, className }: AllocationSt
         className="flex h-6 w-full gap-[2px] overflow-hidden rounded-full"
         role="img"
         aria-label={slices
-          .map((slice) => `${slice.label} ${formatNumber(slice.percentage, { digits: 1 })}%`)
+          .map((slice) => `${slice.displayName} ${formatNumber(slice.percentage, { digits: 1 })}%`)
           .join(", ")}
       >
         {slices.map((slice) => (
           <span
-            key={slice.id}
-            title={`${slice.label} ${formatNumber(slice.percentage, { digits: 1 })}%`}
+            key={slice.assetId}
+            title={`${slice.displayName} ${formatNumber(slice.percentage, { digits: 1 })}%`}
             className="block min-w-0 cursor-default overflow-hidden first:rounded-s-full last:rounded-e-full"
             style={{ width: `${slice.percentage}%`, backgroundColor: slice.color }}
             onMouseMove={(event) => track(slice, event.clientX)}

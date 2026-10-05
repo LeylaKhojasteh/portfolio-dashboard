@@ -6,22 +6,26 @@ import type { PaletteKey } from "@/lib/chart-theme";
 const ASSET_LOGOS: Record<PaletteKey, string> = {
   btc: "/logos/bitcoin.svg",
   eth: "/logos/ethereum.svg",
+  sol: "/logos/bitcoin.svg",
   tao: "/logos/bittensor.svg",
   ton: "/logos/ton.svg",
   sui: "/logos/sui.svg",
   stocks: "/logos/stocks.svg",
   gold: "/logos/gold.svg",
+  euro: "/logos/usdt.svg",
   usdt: "/logos/usdt.svg",
 };
 
 const ALT_TEXT: Record<PaletteKey, string> = {
   btc: "Bitcoin",
   eth: "Ethereum",
+  sol: "Solana",
   tao: "Bittensor",
   ton: "Toncoin",
   sui: "Sui",
   stocks: "Bourse Stocks",
   gold: "Gold Mesghal",
+  euro: "Euro Cash",
   usdt: "Tether",
 };
 

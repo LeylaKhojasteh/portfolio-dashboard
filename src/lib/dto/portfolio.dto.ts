@@ -1,6 +1,18 @@
+import type { Currency } from "@/types";
+
 export interface PortfolioSummaryDto {
-  totalValue: number;
-  currency: string;
+  totalValueUsd: number;
+  totalValueToman: number;
   assetCount: number;
-  latestHoldingDate: Date | null;
+  lastUpdate: Date | null;
+}
+
+export interface PortfolioAllocationItem {
+  assetId: number;
+  name: string;
+  displayName: string;
+  weight: number;
+  valueUsd: number;
+  nativeValue: number;
+  nativeCurrency: Currency;
 }

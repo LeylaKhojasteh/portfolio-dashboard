@@ -4,8 +4,8 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import type { Currency, DateRange } from "@/types";
 import { cx } from "@/lib/cx";
-import { CURRENCY_OPTIONS, DATE_RANGE_OPTIONS, SNAPSHOT_DATE, SNAPSHOT_TIME } from "@/lib/mock-data";
-import { formatStamp } from "@/lib/format";
+import { CURRENCY_OPTIONS, DATE_RANGE_OPTIONS } from "@/lib/constants";
+import { formatDate } from "@/lib/format";
 import { LOCALES, LOCALE_LIST, type Locale } from "@/locales";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { BrandWordmark } from "@/components/layout/brand-wordmark";
@@ -20,6 +20,7 @@ interface TopBarProps {
   onCurrencyChange: (currency: Currency) => void;
   dateRange: DateRange;
   onDateRangeChange: (range: DateRange) => void;
+  lastUpdate: string | Date | null;
 }
 
 export function TopBar({
@@ -27,6 +28,7 @@ export function TopBar({
   onCurrencyChange,
   dateRange,
   onDateRangeChange,
+  lastUpdate,
 }: TopBarProps) {
   const t = useTranslate();
   const { locale, setLocale, numericIntl } = useLocale();
@@ -88,7 +90,7 @@ export function TopBar({
             <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
             {t("topbar.lastUpdate")}{" "}
             <span className="numeric text-ink-soft">
-              {formatStamp(SNAPSHOT_DATE, SNAPSHOT_TIME, numericIntl)}
+              {lastUpdate ? formatDate(typeof lastUpdate === "string" ? lastUpdate.slice(0, 10) : lastUpdate.toISOString().slice(0, 10), "long", numericIntl) : "—"}
             </span>
           </span>
 

@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { AllocationSlice, Currency } from "@/types";
@@ -50,7 +50,7 @@ export function AllocationBarChart({ data, currency }: AllocationBarChartProps) 
             background={{ fill: CHART_TOKENS.track, radius: 5 }}
           >
             {data.map((slice) => (
-              <Cell key={slice.id} fill={slice.color} />
+              <Cell key={slice.assetId} fill={slice.color} />
             ))}
             <LabelList
               dataKey="percentage"

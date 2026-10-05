@@ -1,35 +1,30 @@
-import { assetRepository } from "@/lib/repositories/asset.repository";
-import { marketRepository } from "@/lib/repositories/market.repository";
-import { portfolioRepository } from "@/lib/repositories/portfolio.repository";
-import { transactionRepository } from "@/lib/repositories/transaction.repository";
-import type { PortfolioSummaryDto } from "@/lib/dto/portfolio.dto";
+import { calculatePortfolio } from "@/lib/services/portfolio-calculation.service";
+import type { PortfolioSummaryDto, PortfolioAllocationItem } from "@/lib/dto/portfolio.dto";
 
 export const portfolioService = {
   async getDashboardSummary(): Promise<PortfolioSummaryDto> {
-    const [summary] = await Promise.all([
-      portfolioRepository.getPortfolioSummary(),
-    ]);
+    const result = await calculatePortfolio();
 
-    return summary;
+    return {
+      totalValueUsd: result.totalValueUsd,
+      totalValueToman: result.totalValueToman,
+      assetCount: result.assetCount,
+      lastUpdate: result.lastUpdate,
+    };
   },
 
-  async getAssetAllocation() {
-    const assets = await assetRepository.getAssetsWithLatestHolding();
-
-    return assets.map((asset) => ({
-      id: asset.id,
-      name: asset.name,
-      type: asset.type,
-      amount: asset.latestHolding?.amount ?? 0,
-      recordDate: asset.latestHolding?.recordDate ?? null,
-    }));
+  async getAssetAllocation(): Promise<PortfolioAllocationItem[]> {
+    const result = await calculatePortfolio();
+    return result.allocation;
   },
 
-  async getRecentActivity(limit = 20) {
-    return transactionRepository.getRecentTransactions(limit);
+  async getRecentActivity(limit = 20, language: "EN" | "FA" = "EN") {
+    const { transactionRepository } = await import("@/lib/repositories/transaction.repository");
+    return transactionRepository.getRecentTransactions(limit, language);
   },
 
   async getMarketOverview() {
+    const { marketRepository } = await import("@/lib/repositories/market.repository");
     return marketRepository.getLatestMarketIndicators();
   },
 };

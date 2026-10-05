@@ -169,7 +169,9 @@ export const ASSETS: Asset[] = ASSET_SEEDS.map((seed, index) => {
 
 export const ALLOCATION: AllocationSlice[] = ASSETS.map((asset) => ({
   id: asset.id,
+  assetId: 0,
   label: asset.symbol,
+  displayName: asset.symbol,
   percentage: asset.allocation,
   value: asset.value,
   color: ASSET_PALETTE[asset.id],

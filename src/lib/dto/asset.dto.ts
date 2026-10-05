@@ -5,6 +5,7 @@ export interface AssetDto {
   location: string;
   description: string | null;
   nativeCurrency: string;
+  displayName: string;
 }
 
 export interface AssetWithLatestHoldingDto extends AssetDto {

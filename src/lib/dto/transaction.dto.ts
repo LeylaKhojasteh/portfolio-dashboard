@@ -1,6 +1,8 @@
 export interface TransactionDto {
   id: number;
   assetId: number;
+  asset: string;
+  assetDisplayName: string;
   transactionType: string;
   quantity: number | null;
   pricePerUnit: number | null;

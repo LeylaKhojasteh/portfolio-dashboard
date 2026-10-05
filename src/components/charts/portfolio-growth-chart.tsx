@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState, useCallback } from "react";
+import { useId, useMemo, useCallback } from "react";
 import {
   Area,
   Brush,
@@ -19,23 +19,20 @@ import { CHART_TOKENS } from "@/lib/chart-theme";
 import { formatDate, formatMoney } from "@/lib/format";
 import {
   buildPerformanceSeries,
-} from "@/lib/performance";
-import {
+  sliceByRange,
   DATE_RANGE_OPTIONS,
-  getPortfolioSeries,
-} from "@/lib/mock-data";
+} from "@/lib/performance";
 import { PortfolioTooltip } from "@/components/charts/chart-tooltip";
 import { useTranslate } from "@/components/layout/locale-provider";
 import { usePrefersReducedMotion } from "@/lib/reduced-motion";
 
 interface PortfolioGrowthChartProps {
-  points: PortfolioPoint[];
+  allPoints: PortfolioPoint[];
+  allBenchmark: number[];
   currency: Currency;
   range: DateRange;
   /** Whether the primary series is raw value, adjusted return or drawdown. */
   mode?: PerformanceMode;
-  /** BTC prices aligned to `points`, used as the benchmark overlay. */
-  benchmark?: number[];
   /** Whether the benchmark overlay is visible. */
   showBenchmark?: boolean;
   /** BCP-47 tag of the active locale, used for axis and tooltip dates. */
@@ -54,11 +51,11 @@ function axisPercent(value: number): string {
 
 /** Area + line portfolio chart with baseline, average, benchmark and flow markers. */
 export function PortfolioGrowthChart({
-  points,
+  allPoints,
+  allBenchmark,
   currency,
   range,
   mode = "value",
-  benchmark,
   showBenchmark = false,
   intl = "en-GB",
   onRangeChange,
@@ -67,10 +64,11 @@ export function PortfolioGrowthChart({
   const reducedMotion = usePrefersReducedMotion();
   const gradientId = `portfolio-area-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const tickDateStyle = range === "1Y" ? "month" : "axis";
-  const series = useMemo(() => buildPerformanceSeries(points, benchmark), [points, benchmark]);
 
-  const [brushStart, setBrushStart] = useState(0);
-  const [brushEnd, setBrushEnd] = useState(series.length - 1);
+  const points = useMemo(() => sliceByRange(allPoints, range), [allPoints, range]);
+  const benchmark = useMemo(() => sliceByRange(allBenchmark, range), [allBenchmark, range]);
+
+  const series = useMemo(() => buildPerformanceSeries(points, benchmark), [points, benchmark]);
 
   const baseline = series[0]?.value ?? 0;
   const average = series.reduce((total, point) => total + point.value, 0) / Math.max(series.length, 1);
@@ -84,22 +82,25 @@ export function PortfolioGrowthChart({
   const showBrush = series.length > 40;
   const showCompare = showBenchmark && mode !== "drawdown";
 
-  const handleBrushChangeEnd = useCallback(() => {
-    if (!onRangeChange) return;
-    const start = Math.max(0, Math.min(brushStart, brushEnd));
-    const end = Math.min(series.length - 1, Math.max(brushStart, brushEnd));
-    const startDate = series[start]?.date;
-    const endDate = series[end]?.date;
-    if (startDate && endDate) {
-      const option = DATE_RANGE_OPTIONS.find((opt) => {
-        const optPoints = getPortfolioSeries(opt.value);
-        const first = optPoints[0]?.date;
-        const last = optPoints[optPoints.length - 1]?.date;
-        return first === startDate && last === endDate;
-      });
-      if (option) onRangeChange(option.value);
-    }
-  }, [brushStart, brushEnd, series, onRangeChange]);
+  const handleBrushDragEnd = useCallback(
+    ({ startIndex, endIndex }: { startIndex: number; endIndex: number }) => {
+      if (!onRangeChange) return;
+      const start = Math.max(0, Math.min(startIndex, endIndex));
+      const end = Math.min(series.length - 1, Math.max(startIndex, endIndex));
+      const startDate = series[start]?.date;
+      const endDate = series[end]?.date;
+      if (startDate && endDate) {
+        const option = DATE_RANGE_OPTIONS.find((opt) => {
+          const optPoints = sliceByRange(allPoints, opt.value);
+          const first = optPoints[0]?.date;
+          const last = optPoints[optPoints.length - 1]?.date;
+          return first === startDate && last === endDate;
+        });
+        if (option) onRangeChange(option.value);
+      }
+    },
+    [series, allPoints, onRangeChange],
+  );
 
   return (
     <div className="h-[212px] w-full overflow-hidden sm:h-[248px] lg:h-[300px]">
@@ -228,15 +229,10 @@ export function PortfolioGrowthChart({
 
           {showBrush ? (
             <Brush
+              key={range}
               dataKey="date"
               height={22}
-              startIndex={brushStart}
-              endIndex={brushEnd}
-              onChange={(props) => {
-                if (props.startIndex !== undefined) setBrushStart(props.startIndex);
-                if (props.endIndex !== undefined) setBrushEnd(props.endIndex);
-              }}
-              onDragEnd={handleBrushChangeEnd}
+              onDragEnd={handleBrushDragEnd}
               travellerWidth={7}
               stroke={CHART_TOKENS.axis}
               fill={CHART_TOKENS.track}

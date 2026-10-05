@@ -59,7 +59,9 @@ export interface PortfolioPoint {
 
 export interface AllocationSlice {
   id: PaletteKey;
+  assetId: number;
   label: string;
+  displayName: string;
   /** Share of the portfolio, in percent. */
   percentage: number;
   /** Notional value in USD. */

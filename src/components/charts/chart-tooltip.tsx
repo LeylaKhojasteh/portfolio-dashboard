@@ -181,7 +181,7 @@ export function AllocationSliceTooltip({
   const t = useTranslate();
   return (
     <TooltipSurface
-      title={slice.label}
+      title={slice.displayName}
       rows={[
         {
           label: t("tooltip.allocation"),

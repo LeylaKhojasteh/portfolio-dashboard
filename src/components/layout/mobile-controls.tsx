@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Check, SlidersHorizontal, X } from "lucide-react";
 import type { Currency, DateRange } from "@/types";
 import { cx } from "@/lib/cx";
-import { CURRENCY_OPTIONS, DATE_RANGE_OPTIONS } from "@/lib/mock-data";
+import { CURRENCY_OPTIONS, DATE_RANGE_OPTIONS } from "@/lib/constants";
 import { LOCALES, LOCALE_LIST, type Locale } from "@/locales";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { SegmentedControl } from "@/components/ui/segmented-control";

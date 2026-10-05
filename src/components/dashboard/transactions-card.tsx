@@ -3,11 +3,12 @@
 import { ArrowUpRight } from "lucide-react";
 import type { TransactionType } from "@/types";
 import { formatDay, formatMoney, formatQuantity, toToman } from "@/lib/format";
-import { TRANSACTIONS } from "@/lib/mock-data";
 import { useDashboardPreferences } from "@/components/layout/dashboard-preferences";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
+import { useEffect, useState } from "react";
+import { getTransactions, type TransactionApiDto } from "@/lib/api-client/transactions";
 
 const TYPE_TONES: Record<TransactionType, BadgeTone> = {
   BUY: "blue",
@@ -29,11 +30,69 @@ const COLUMN_HEADERS = [
 /** Compact ledger preview — Asset | Date | Type | Amount. */
 export function TransactionsCard() {
   const t = useTranslate();
-  const { numericIntl } = useLocale();
+  const { locale, numericIntl } = useLocale();
   const { currency } = useDashboardPreferences();
   const money = (usd: number) =>
     formatMoney(currency === "USD" ? usd : toToman(usd), currency, { compact: currency === "TOMAN" });
-  const rows = TRANSACTIONS.slice(0, PREVIEW_COUNT);
+
+  const [rows, setRows] = useState<TransactionApiDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getTransactions(PREVIEW_COUNT, undefined, locale)
+      .then((data) => {
+        if (!cancelled) {
+          setRows(data.slice(0, PREVIEW_COUNT));
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError("Failed to load transactions");
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [locale]);
+
+  if (loading) {
+    return (
+      <Card className="h-full overflow-hidden">
+        <CardHeader title={t("activity.title")} />
+        <div className="flex flex-1 items-center justify-center px-4 py-8 text-[11px] text-ink-muted">
+          {"Loading..."}
+        </div>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card className="h-full overflow-hidden">
+        <CardHeader title={t("activity.title")} />
+        <div className="flex flex-1 items-center justify-center px-4 py-8 text-[11px] text-negative">
+          {error}
+        </div>
+      </Card>
+    );
+  }
+
+  if (rows.length === 0) {
+    return (
+      <Card className="h-full overflow-hidden">
+        <CardHeader title={t("activity.title")} />
+        <div className="flex flex-1 items-center justify-center px-4 py-8 text-[11px] text-ink-muted">
+          {"No data"}
+        </div>
+      </Card>
+    );
+  }
 
   return (
     <Card className="h-full overflow-hidden">
@@ -56,7 +115,7 @@ export function TransactionsCard() {
           <li key={transaction.id} className="flex items-center gap-3 px-4 py-2.5">
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] leading-tight font-medium tracking-tight text-ink">
-                {transaction.asset}
+                {transaction.assetDisplayName}
               </span>
               <span className="numeric mt-0.5 block truncate text-[10.5px] leading-tight text-ink-faint">
                 {formatDay(transaction.date, numericIntl)} · {formatQuantity(transaction.amount)}{" "}
@@ -98,7 +157,7 @@ export function TransactionsCard() {
                 <td className="px-3 py-[3px]">
                   <span className="block min-w-0">
                     <span className="block truncate text-[11px] leading-[1.1] font-medium tracking-tight text-ink">
-                      {transaction.asset}
+                      {transaction.assetDisplayName}
                     </span>
                     <span className="numeric block text-[9px] leading-[1.15] whitespace-nowrap text-ink-faint">
                       {formatQuantity(transaction.amount)} {transaction.symbol}

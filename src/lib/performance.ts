@@ -1,4 +1,7 @@
-import type { PortfolioPoint } from "@/types";
+import type { DateRange, PortfolioPoint } from "@/types";
+import { DATE_RANGE_OPTIONS } from "@/lib/constants";
+
+export { DATE_RANGE_OPTIONS };
 
 /** A portfolio point enriched with the derived series the chart and metrics use. */
 export interface PerformancePoint extends PortfolioPoint {
@@ -63,18 +66,28 @@ export function buildPerformanceSeries(
 
 export interface PerformanceMetrics {
   /** Cash-flow-adjusted return over the whole window, in percent. */
-  periodReturn: number;
+  periodReturn: number | null;
   /** Worst peak-to-trough drawdown, in percent (<= 0). */
-  maxDrawdown: number;
+  maxDrawdown: number | null;
   /** Annualised volatility of daily returns, in percent. */
-  volatility: number;
+  volatility: number | null;
   /** Best single-day return, in percent. */
-  bestDay: number;
+  bestDay: number | null;
   /** Worst single-day return, in percent. */
-  worstDay: number;
+  worstDay: number | null;
 }
 
 export function computePerformanceMetrics(series: PerformancePoint[]): PerformanceMetrics {
+  if (series.length < 2) {
+    return {
+      periodReturn: null,
+      maxDrawdown: null,
+      volatility: null,
+      bestDay: null,
+      worstDay: null,
+    };
+  }
+
   const last = series[series.length - 1];
   const periodReturn = last ? last.roi : 0;
   const maxDrawdown = series.reduce((min, point) => Math.min(min, point.drawdown), 0);
@@ -104,4 +117,9 @@ export function computeFxEffect(rates: number[]): number | null {
   const last = rates[rates.length - 1];
   if (!first || !last) return null;
   return (last / first - 1) * 100;
+}
+
+export function sliceByRange<T>(series: T[], range: DateRange): T[] {
+  const days = DATE_RANGE_OPTIONS.find((option) => option.value === range)?.days ?? 365;
+  return series.slice(Math.max(series.length - days, 0));
 }
