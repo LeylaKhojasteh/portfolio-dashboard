@@ -27,9 +27,18 @@ model assets {
   location                                      String           @db.VarChar(50)
   description                                   String?
   native_currency                               String           @default("USD") @db.VarChar(10)
+  /// Portfolio membership. Nullable only until the 0002 backfill completes;
+  /// application code must treat it as required afterwards.
+  portfolio_id                                  Int?
+  /// Optional explicit Binance spot symbol (e.g. "BTCUSDT") chosen by the user.
+  /// Null = no Binance mapping; live unit price falls back to the curated map.
+  quote_symbol                                  String?          @db.VarChar(20)
+  portfolio                                     portfolios?      @relation(fields: [portfolio_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "fk_assets_portfolio")
   asset_holdings                                asset_holdings[]
   transactions_transactions_to_asset_idToassets transactions[]   @relation("transactions_to_asset_idToassets")
   transactions_transactions_asset_idToassets    transactions[]   @relation("transactions_asset_idToassets")
+
+  @@index([portfolio_id], map: "assets_portfolio_id_idx")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -56,6 +65,98 @@ model transactions {
   from_location                           String?   @db.VarChar(50)
   to_location                             String?   @db.VarChar(50)
   to_asset_id                             Int?
+  /// Settlement currency of price_per_unit for NEW transactions (USD|TOMAN).
+  /// Null on legacy rows: their settlement currency is unknown, not assumed.
+  price_currency                          String?   @db.VarChar(10)
+  /// Currency of fee for NEW transactions. Null when the fee currency is unknown.
+  fee_currency                            String?   @db.VarChar(10)
+  /// NEW transactions set this explicitly (true = crosses the portfolio
+  /// boundary). Null on legacy rows: their flow classification is unknown.
+  is_external                             Boolean?
+  /// NEW external DEPOSIT/WITHDRAW: "cash" (quantity is a money amount in
+  /// price_currency) or "in-kind" (quantity is asset units). Null otherwise.
+  quantity_kind                           String?   @db.VarChar(10)
   assets_transactions_to_asset_idToassets assets?   @relation("transactions_to_asset_idToassets", fields: [to_asset_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_transactions_to_asset")
   assets_transactions_asset_idToassets    assets    @relation("transactions_asset_idToassets", fields: [asset_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// Application user profile. Supabase Auth owns identity, password and session;
+/// this row links to it via `auth_user_id` and carries only app data.
+model users {
+  id               Int                    @id @default(autoincrement())
+  name             String?                @db.VarChar(100)
+  email            String                 @unique @db.VarChar(255)
+  emailVerified    DateTime?              @db.Timestamptz(6)
+  /// Supabase Auth user id (auth.users.id). Nullable until linked; unique.
+  auth_user_id     String?                @unique @db.Uuid
+  /// No longer required: Supabase Auth owns the password. Kept for old rows.
+  password_hash    String?                @db.VarChar(255)
+  created_at       DateTime               @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime               @default(now()) @updatedAt @db.Timestamptz(6)
+  portfolios       portfolios[]
+  sessions         sessions[]
+  accounts         accounts[]
+  password_resets  password_reset_tokens[]
+}
+
+/// A named container of assets. Every asset belongs to exactly one portfolio
+/// (nullable only until the 0002 backfill completes); holdings and
+/// transactions reach their portfolio exclusively through their asset.
+model portfolios {
+  id         Int      @id @default(autoincrement())
+  name       String   @db.VarChar(100)
+  owner_id   Int
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  owner      users    @relation(fields: [owner_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_portfolios_owner")
+  assets     assets[]
+
+  @@index([owner_id], map: "portfolios_owner_id_idx")
+}
+
+/// Database session for credential auth (Auth.js Session shape).
+model sessions {
+  id            Int      @id @default(autoincrement())
+  session_token String   @unique @db.VarChar(255)
+  user_id       Int
+  expires       DateTime @db.Timestamptz(6)
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+  user          users    @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_sessions_user")
+
+  @@index([user_id], map: "sessions_user_id_idx")
+}
+
+/// Linked OAuth accounts (Auth.js Account shape). Unused by email/password
+/// auth today; present so a future provider needs no schema change.
+model accounts {
+  id                Int     @id @default(autoincrement())
+  user_id           Int
+  type              String  @db.VarChar(50)
+  provider          String  @db.VarChar(100)
+  providerAccountId String  @db.VarChar(255)
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String? @db.VarChar(50)
+  scope             String? @db.Text
+  id_token          String? @db.Text
+  session_state     String? @db.Text
+  user              users   @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_accounts_user")
+
+  @@unique([provider, providerAccountId], map: "accounts_provider_account_idx")
+  @@index([user_id], map: "accounts_user_id_idx")
+}
+
+/// Single-use password-reset token. Only the SHA-256 hash is stored; expiry
+/// and one-time use are enforced by the service layer (used_at IS NULL check).
+model password_reset_tokens {
+  id         Int       @id @default(autoincrement())
+  user_id    Int
+  token_hash String    @unique @db.VarChar(128)
+  expires_at DateTime  @db.Timestamptz(6)
+  used_at    DateTime? @db.Timestamptz(6)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  user       users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_password_resets_user")
+
+  @@index([user_id], map: "password_resets_user_id_idx")
 }

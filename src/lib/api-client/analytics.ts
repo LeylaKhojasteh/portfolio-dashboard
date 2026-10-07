@@ -1,4 +1,5 @@
 import type { PaletteKey } from "@/lib/chart-theme";
+import { ensureOk } from "@/lib/api-client/error";
 
 export interface AllocationSliceApiDto {
   id: PaletteKey;
@@ -17,8 +18,9 @@ export interface RecentActivityItem {
   assetDisplayName: string;
   location: string;
   type: "BUY" | "SELL" | "TRANSFER" | "DEPOSIT" | "WITHDRAW";
-  amount: number;
-  value: number;
+  amount: number | null;
+  value: number | null;
+  valueCurrency: "USD" | "TOMAN" | null;
   date: string;
 }
 
@@ -35,9 +37,13 @@ export interface AnalyticsApiResponse {
   } | null;
 }
 
-export async function getAnalytics(language: "EN" | "FA" = "EN"): Promise<AnalyticsApiResponse> {
-  const res = await fetch(`/api/analytics?lang=${language}`, { next: { revalidate: 30 } });
-  if (!res.ok) throw new Error("Failed to fetch analytics data");
+export async function getAnalytics(
+  portfolioId: number,
+  language: "EN" | "FA" = "EN",
+): Promise<AnalyticsApiResponse> {
+  const params = new URLSearchParams({ portfolioId: String(portfolioId), lang: language });
+  const res = await fetch(`/api/analytics?${params.toString()}`, { cache: "no-store" });
+  await ensureOk(res);
   const json = await res.json();
   return json.data;
 }

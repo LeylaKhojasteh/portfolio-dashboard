@@ -1,13 +1,25 @@
+import { ensureOk } from "@/lib/api-client/error";
+
 export interface PortfolioSummaryApiDto {
   totalValueUsd: number;
   totalValueToman: number;
   assetCount: number;
-  lastUpdate: Date | null;
+  /** False when some holdings could not be converted (partial totals). */
+  isComplete: boolean;
+  usdComplete: boolean;
+  tomanComplete: boolean;
+  hasAssets: boolean;
+  valuationDate: string | null;
+  valuationDatesDiffer: boolean;
+  usdToTomanRate: number | null;
+  rateDate: string | null;
+  rateMatchesValuationDate: boolean;
+  rateAgeDays: number | null;
 }
 
-export async function getPortfolioSummary(): Promise<PortfolioSummaryApiDto> {
-  const res = await fetch("/api/portfolio", { next: { revalidate: 60 } });
-  if (!res.ok) throw new Error("Failed to fetch portfolio summary");
+export async function getPortfolioSummary(portfolioId: number): Promise<PortfolioSummaryApiDto> {
+  const res = await fetch(`/api/portfolio?portfolioId=${portfolioId}`, { cache: "no-store" });
+  await ensureOk(res);
   const json = await res.json();
   return json.data;
 }

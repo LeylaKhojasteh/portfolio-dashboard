@@ -2,13 +2,14 @@
 
 import { ArrowUpRight } from "lucide-react";
 import type { TransactionType } from "@/types";
-import { formatDay, formatMoney, formatQuantity, toToman } from "@/lib/format";
-import { useDashboardPreferences } from "@/components/layout/dashboard-preferences";
+import { formatDay, formatMoneyOrDash, formatQuantity } from "@/lib/format";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useEffect, useState } from "react";
 import { getTransactions, type TransactionApiDto } from "@/lib/api-client/transactions";
+import { usePortfolio } from "@/components/layout/portfolio-provider";
+import { PortfolioEmptyNotice, RetryNotice } from "@/components/dashboard/portfolio-state";
 
 const TYPE_TONES: Record<TransactionType, BadgeTone> = {
   BUY: "blue",
@@ -18,7 +19,12 @@ const TYPE_TONES: Record<TransactionType, BadgeTone> = {
   WITHDRAW: "red",
 };
 
-const PREVIEW_COUNT = 10;
+/*
+ * Row-2 height is set by the 14-row Assets table (≈502px). At the 31px row
+ * height the activity ledger fits exactly 14 rows (14 × 31 + header ≈ 493px);
+ * a 15th row would stretch the whole row and resize every card in it.
+ */
+const PREVIEW_COUNT = 14;
 
 const COLUMN_HEADERS = [
   { key: "activity.colAsset", className: "w-[26%] px-3 text-start" },
@@ -32,21 +38,21 @@ const COLUMN_HEADERS = [
 export function TransactionsCard() {
   const t = useTranslate();
   const { locale, numericIntl } = useLocale();
-  const { currency } = useDashboardPreferences();
-  const money = (usd: number) =>
-    formatMoney(currency === "USD" ? usd : toToman(usd), currency, { compact: currency === "TOMAN" });
 
   const [rows, setRows] = useState<TransactionApiDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const { selectedId, loading: portfoliosLoading, error: listError, errorKind: listErrorKind, refresh: refreshPortfolios } = usePortfolio();
 
   useEffect(() => {
+    if (selectedId === null) return;
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(null);
 
-    getTransactions(PREVIEW_COUNT, undefined, locale)
+    getTransactions(selectedId, { limit: PREVIEW_COUNT, language: locale })
       .then((data) => {
         if (!cancelled) {
           setRows(data.slice(0, PREVIEW_COUNT));
@@ -63,9 +69,9 @@ export function TransactionsCard() {
     return () => {
       cancelled = true;
     };
-  }, [locale]);
+  }, [locale, selectedId, attempt]);
 
-  if (loading) {
+  if (portfoliosLoading || (selectedId !== null && loading)) {
     return (
       <Card className="h-full overflow-hidden">
         <CardHeader title={t("activity.title")} />
@@ -76,12 +82,27 @@ export function TransactionsCard() {
     );
   }
 
+  if (listErrorKind !== null) {
+    return <RetryNotice message={listError ?? t("portfolio.loadError")} onRetry={() => void refreshPortfolios()} className="h-full" />;
+  }
+
+  if (selectedId === null) {
+    return <PortfolioEmptyNotice className="h-full" />;
+  }
+
   if (error) {
     return (
       <Card className="h-full overflow-hidden">
         <CardHeader title={t("activity.title")} />
-        <div className="flex flex-1 items-center justify-center px-4 py-8 text-[11px] text-negative">
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-[11px] text-negative">
           {error}
+          <button
+            type="button"
+            onClick={() => setAttempt((value) => value + 1)}
+            className="rounded border border-line bg-surface-sunken px-2.5 py-1 text-[10.5px] font-semibold text-ink"
+          >
+            {t("portfolio.retry")}
+          </button>
         </div>
       </Card>
     );
@@ -123,12 +144,12 @@ export function TransactionsCard() {
               </span>
               <span className="mt-0.5 block truncate text-[10.5px] leading-tight text-ink-faint">
                 {transaction.location || "—"} · {formatDay(transaction.date, numericIntl)} ·{" "}
-                {formatQuantity(transaction.amount)}
+                {transaction.amount !== null ? formatQuantity(transaction.amount) : "—"}
               </span>
             </span>
             <span className="shrink-0 text-end">
               <span className="numeric block text-[13px] leading-tight font-semibold tracking-tight text-ink">
-                {money(transaction.value)}
+                {formatMoneyOrDash(transaction.value, transaction.valueCurrency)}
               </span>
               <span className="mt-1 flex justify-end">
                 <Badge tone={TYPE_TONES[transaction.type]}>
@@ -182,7 +203,7 @@ export function TransactionsCard() {
                 </td>
 
                 <td className="numeric px-3 py-[3px] text-end text-[11px] font-semibold tracking-tight whitespace-nowrap text-ink">
-                  {money(transaction.value)}
+                  {formatMoneyOrDash(transaction.value, transaction.valueCurrency)}
                 </td>
               </tr>
             ))}

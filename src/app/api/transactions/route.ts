@@ -1,84 +1,111 @@
 import { prisma } from "@/lib/prisma";
-import { ok, serverError } from "@/lib/api/response";
-import { ApiError, badRequest } from "@/lib/api/errors";
+import { ok } from "@/lib/api/response";
+import { badRequest } from "@/lib/api/errors";
+import { withPortfolio } from "@/lib/api/guard";
 import { translateAssetName, type Language } from "@/lib/i18n/assets";
 import { translateLocation } from "@/lib/i18n/locations";
+import { normalizeCurrency } from "@/lib/valuation";
+import { computeTransactionValue } from "@/lib/transaction-value";
+import { createTransaction } from "@/lib/services/transaction-management.service";
+import { NEW_TRANSACTION_TYPES } from "@/lib/transaction-contract";
 
-type TransactionRow = {
-  id: number;
-  asset: string;
-  assetDisplayName: string;
-  location: string;
-  type: "BUY" | "SELL" | "TRANSFER" | "DEPOSIT" | "WITHDRAW";
-  amount: number;
-  value: number;
-  date: string;
-};
+const MAX_LIMIT = 200;
 
-function mapType(raw: string): TransactionRow["type"] {
-  const upper = raw.toUpperCase();
-  if (["BUY", "SELL", "TRANSFER", "DEPOSIT", "WITHDRAW"].includes(upper)) {
-    return upper as TransactionRow["type"];
+function boundedInt(raw: string | null, fallback: number, min: number, max: number, field: string): number {
+  if (raw === null || raw === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < min || value > max) {
+    throw badRequest(`${field} must be an integer between ${min} and ${max}`);
   }
-  return "TRANSFER";
+  return value;
 }
 
 export async function GET(request: Request) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const limitParam = searchParams.get("limit");
-    const assetIdParam = searchParams.get("assetId");
-    const langParam = searchParams.get("lang");
-    const language: Language = langParam === "FA" ? "FA" : "EN";
+  const { searchParams } = new URL(request.url);
 
-    const limit = limitParam ? Number(limitParam) : undefined;
-    const assetId = assetIdParam ? Number(assetIdParam) : undefined;
+  return withPortfolio(request, async ({ portfolioId }) => {
+    const limit = boundedInt(searchParams.get("limit"), 50, 1, MAX_LIMIT, "limit");
+    const offset = boundedInt(searchParams.get("offset"), 0, 0, 1_000_000, "offset");
+    const typeParam = searchParams.get("type");
+    const language: Language = searchParams.get("lang") === "FA" ? "FA" : "EN";
 
-    if (limitParam && Number.isNaN(limit)) {
-      throw badRequest("Invalid limit");
+    if (typeParam && !NEW_TRANSACTION_TYPES.includes(typeParam.toUpperCase() as never)) {
+      throw badRequest("Unsupported transaction type filter");
     }
-    if (assetIdParam && Number.isNaN(assetId)) {
-      throw badRequest("Invalid assetId");
-    }
-
-    const where = assetId !== undefined ? { asset_id: assetId } : undefined;
 
     const transactions = await prisma.transactions.findMany({
-      where,
-      orderBy: { transaction_date: "desc" },
-      take: limit ?? 50,
+      where: {
+        assets_transactions_asset_idToassets: { portfolio_id: portfolioId },
+        ...(typeParam ? { transaction_type: typeParam.toUpperCase() } : {}),
+      },
+      orderBy: [{ transaction_date: "desc" }, { id: "desc" }],
+      skip: offset,
+      take: limit,
       include: {
         assets_transactions_asset_idToassets: {
-          select: { name: true, location: true },
+          select: { name: true, location: true, native_currency: true },
         },
       },
     });
 
-    const data: TransactionRow[] = transactions.map((tx) => {
-      const quantity = tx.quantity ? Number(tx.quantity) : 0;
-      const pricePerUnit = tx.price_per_unit ? Number(tx.price_per_unit) : 0;
-      const fee = tx.fee ? Number(tx.fee) : 0;
-      const value = quantity * pricePerUnit - fee;
-      const assetName = tx.assets_transactions_asset_idToassets?.name ?? `Asset #${tx.asset_id}`;
-      const assetLocation = tx.assets_transactions_asset_idToassets?.location ?? "";
+    const data = transactions.map((tx) => {
+      const related = tx.assets_transactions_asset_idToassets;
+      const projection = computeTransactionValue({
+        transactionType: tx.transaction_type,
+        quantity: tx.quantity != null ? Number(tx.quantity) : null,
+        pricePerUnit: tx.price_per_unit != null ? Number(tx.price_per_unit) : null,
+        fee: tx.fee != null ? Number(tx.fee) : null,
+        nativeCurrency: normalizeCurrency(related?.native_currency),
+        priceCurrency: normalizeCurrency(tx.price_currency),
+        feeCurrency: normalizeCurrency(tx.fee_currency),
+        isExternal: tx.is_external,
+        quantityKind: tx.quantity_kind,
+      });
+      const assetName = related?.name ?? `Asset #${tx.asset_id}`;
+      const assetLocation = related?.location ?? "";
 
       return {
         id: tx.id,
+        assetId: tx.asset_id,
         asset: assetName,
         assetDisplayName: translateAssetName(assetName, language),
         location: translateLocation(assetLocation, language),
-        type: mapType(tx.transaction_type),
-        amount: quantity,
-        value,
-        date: tx.transaction_date ? tx.transaction_date.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+        type: projection.kind ?? "TRANSFER",
+        amount: projection.amount,
+        value: projection.value,
+        valueCurrency: projection.valueCurrency,
+        date: tx.transaction_date
+          ? tx.transaction_date.toISOString().slice(0, 10)
+          : new Date().toISOString().slice(0, 10),
+        // Raw fields for editing (decimal strings preserve precision).
+        quantity: tx.quantity != null ? tx.quantity.toString() : null,
+        pricePerUnit: tx.price_per_unit != null ? tx.price_per_unit.toString() : null,
+        priceCurrency: tx.price_currency,
+        fee: tx.fee != null ? tx.fee.toString() : null,
+        feeCurrency: tx.fee_currency,
+        isExternal: tx.is_external,
+        quantityKind: tx.quantity_kind,
+        fromLocation: tx.from_location,
+        toLocation: tx.to_location,
+        toAssetId: tx.to_asset_id,
       };
     });
 
     return ok(data);
-  } catch (error) {
-    if (error instanceof ApiError) {
-      return Response.json({ ok: false, message: error.message }, { status: error.status });
+  });
+}
+
+export async function POST(request: Request) {
+  // Authenticate and authorize BEFORE reading or validating the body, so an
+  // unauthenticated request is 401 even with a malformed payload.
+  return withPortfolio(request, async ({ portfolioId }) => {
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      throw badRequest("Invalid JSON body");
     }
-    return serverError("Failed to fetch transactions");
-  }
+    const created = await createTransaction(portfolioId, body);
+    return ok(created, 201);
+  });
 }

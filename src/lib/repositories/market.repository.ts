@@ -34,4 +34,20 @@ export const marketRepository = {
       notes: indicator.notes,
     }));
   },
+
+  /** Full dated rate series in chronological order, for historical conversion. */
+  async getAllMarketIndicators(): Promise<MarketIndicatorDto[]> {
+    const indicators = await prisma.market_indicators.findMany({
+      orderBy: { indicator_date: "asc" },
+    });
+
+    return indicators.map((indicator) => ({
+      id: indicator.id,
+      indicatorDate: indicator.indicator_date,
+      usdToToman: Number(indicator.usd_to_toman),
+      btcToUsd: Number(indicator.btc_to_usd),
+      gold18ToToman: Number(indicator.gold18_to_toman),
+      notes: indicator.notes,
+    }));
+  },
 };

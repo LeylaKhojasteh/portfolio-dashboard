@@ -3,8 +3,9 @@ import type { AssetDto, AssetWithLatestHoldingDto } from "@/lib/dto/asset.dto";
 import { translateAssetName, type Language } from "@/lib/i18n/assets";
 
 export const assetRepository = {
-  async getAllAssets(language: Language = "EN"): Promise<AssetDto[]> {
+  async getAllAssets(portfolioId: number, language: Language = "EN"): Promise<AssetDto[]> {
     const assets = await prisma.assets.findMany({
+      where: { portfolio_id: portfolioId },
       select: {
         id: true,
         name: true,
@@ -12,6 +13,7 @@ export const assetRepository = {
         location: true,
         description: true,
         native_currency: true,
+        quote_symbol: true,
       },
       orderBy: { name: "asc" },
     });
@@ -24,12 +26,13 @@ export const assetRepository = {
       description: asset.description,
       nativeCurrency: asset.native_currency,
       displayName: translateAssetName(asset.name, language),
+      quoteSymbol: asset.quote_symbol,
     }));
   },
 
-  async getAssetById(id: number, language: Language = "EN"): Promise<AssetDto | null> {
-    const asset = await prisma.assets.findUnique({
-      where: { id },
+  async getAssetById(id: number, portfolioId: number, language: Language = "EN"): Promise<AssetDto | null> {
+    const asset = await prisma.assets.findFirst({
+      where: { id, portfolio_id: portfolioId },
       select: {
         id: true,
         name: true,
@@ -37,6 +40,7 @@ export const assetRepository = {
         location: true,
         description: true,
         native_currency: true,
+        quote_symbol: true,
       },
     });
 
@@ -50,11 +54,16 @@ export const assetRepository = {
       description: asset.description,
       nativeCurrency: asset.native_currency,
       displayName: translateAssetName(asset.name, language),
+      quoteSymbol: asset.quote_symbol,
     };
   },
 
-  async getAssetsWithLatestHolding(language: Language = "EN"): Promise<AssetWithLatestHoldingDto[]> {
+  async getAssetsWithLatestHolding(
+    portfolioId: number,
+    language: Language = "EN",
+  ): Promise<AssetWithLatestHoldingDto[]> {
     const assets = await prisma.assets.findMany({
+      where: { portfolio_id: portfolioId },
       include: {
         asset_holdings: {
           orderBy: { record_date: "desc" },
@@ -72,6 +81,7 @@ export const assetRepository = {
       description: asset.description,
       nativeCurrency: asset.native_currency,
       displayName: translateAssetName(asset.name, language),
+      quoteSymbol: asset.quote_symbol,
       latestHolding: asset.asset_holdings[0]
         ? {
             recordDate: asset.asset_holdings[0].record_date,

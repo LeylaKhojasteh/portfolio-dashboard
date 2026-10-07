@@ -3,8 +3,9 @@
 import type { TooltipContentProps } from "recharts";
 import type { AllocationSlice, Currency, PerformanceMode, PortfolioPoint } from "@/types";
 import { CHART_TOKENS } from "@/lib/chart-theme";
-import { formatDate, formatMoney, formatNumber, toToman, USD_TO_TOMAN } from "@/lib/format";
+import { formatDate, formatMoney, formatNumber, formatUsdInCurrency } from "@/lib/format";
 import { useTranslate } from "@/components/layout/locale-provider";
+import { useDashboardPreferences } from "@/components/layout/dashboard-preferences";
 
 /** Props Recharts injects into a custom `content` element. */
 type InjectedTooltipProps = Partial<TooltipContentProps<number, string>>;
@@ -56,15 +57,20 @@ function TooltipSurface({ title, rows, footer }: { title: string; rows: TooltipR
   );
 }
 
-/** Converts a USD amount into the display currency, compacting large Toman values. */
-function displayAmount(usd: number, currency: Currency): string {
-  const value = currency === "USD" ? usd : toToman(usd);
-  return formatMoney(value, currency, { compact: currency === "TOMAN" });
+/** Converts a USD amount into the display currency using an explicit rate; "—" when unknown. */
+function displayAmount(usd: number, currency: Currency, rate: number | null): string {
+  return formatUsdInCurrency(usd, currency, rate, { compact: currency === "TOMAN" });
 }
 
-function signedAmount(usd: number, currency: Currency): string {
+function signedAmount(usd: number, currency: Currency, rate: number | null): string {
   const sign = usd > 0 ? "+" : usd < 0 ? "−" : "";
-  return `${sign}${displayAmount(Math.abs(usd), currency)}`;
+  return `${sign}${displayAmount(Math.abs(usd), currency, rate)}`;
+}
+
+/** Formats a delta that is ALREADY in the display currency. */
+function signedDisplayValue(value: number, currency: Currency): string {
+  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+  return `${sign}${formatMoney(Math.abs(value), currency, { compact: currency === "TOMAN" })}`;
 }
 
 function signedPercent(value: number): string {
@@ -74,11 +80,13 @@ function signedPercent(value: number): string {
 
 /** Point enriched by the performance chart with cash-flow-adjusted return fields. */
 interface PerformanceTooltipPoint extends PortfolioPoint {
-  roi?: number;
-  roiChange?: number;
+  roi?: number | null;
+  roiChange?: number | null;
   valueChange?: number;
   valueVsStart?: number;
-  drawdown?: number;
+  displayValueChange?: number | null;
+  displayValueVsStart?: number | null;
+  drawdown?: number | null;
   benchmark?: number;
   benchmarkReturn?: number;
 }
@@ -101,41 +109,61 @@ export function PortfolioTooltip({
   const point = entry?.payload as PerformanceTooltipPoint | undefined;
   if (!active || !entry || !point) return null;
 
-  const value = Number(point.value);
-  const roi = point.roi ?? 0;
-  const drawdown = point.drawdown ?? 0;
+  const value = Number(point.portfolioValue);
+  const roi = point.roi;
+  const drawdown = point.drawdown;
+  // Use THIS point's dated rate, never a single current rate for the whole series.
+  const rate = typeof point.usdToToman === "number" ? point.usdToToman : null;
   const rows: TooltipRow[] = [];
 
   if (mode === "drawdown") {
     rows.push({
       label: t("performance.mode.drawdown"),
-      value: signedPercent(drawdown),
+      value: drawdown === null || drawdown === undefined ? "—" : signedPercent(drawdown),
       color: CHART_TOKENS.negative,
-      tone: drawdown < 0 ? "negative" : undefined,
+      tone: drawdown !== null && drawdown !== undefined && drawdown < 0 ? "negative" : undefined,
     });
-    rows.push({ label: t("tooltip.portfolioValue"), value: displayAmount(value, currency), muted: true });
+    rows.push({ label: t("tooltip.portfolioValue"), value: displayAmount(value, currency, rate), muted: true });
   } else if (mode === "return") {
     rows.push({
       label: t("tooltip.periodReturn"),
-      value: signedPercent(roi),
+      value: roi === null || roi === undefined ? "—" : signedPercent(roi),
       color: CHART_TOKENS.line,
-      tone: roi >= 0 ? "positive" : "negative",
+      tone: roi === null || roi === undefined ? undefined : roi >= 0 ? "positive" : "negative",
     });
     if (typeof point.roiChange === "number") {
       rows.push({ label: t("tooltip.change"), value: signedPercent(point.roiChange), muted: true });
     }
-    rows.push({ label: t("tooltip.portfolioValue"), value: displayAmount(value, currency), muted: true });
+    rows.push({ label: t("tooltip.portfolioValue"), value: displayAmount(value, currency, rate), muted: true });
   } else {
     rows.push({
       label: t("tooltip.portfolioValue"),
-      value: displayAmount(value, currency),
+      value: displayAmount(value, currency, rate),
       color: CHART_TOKENS.line,
     });
-    if (typeof point.valueChange === "number") {
-      rows.push({ label: t("tooltip.change"), value: signedAmount(point.valueChange, currency), muted: true });
+    // The change is the difference of two CONVERTED values (each at its own
+    // rate), never a USD delta multiplied by a single rate.
+    const changeText =
+      point.displayValueChange === undefined
+        ? typeof point.valueChange === "number"
+          ? signedAmount(point.valueChange, currency, rate)
+          : null
+        : point.displayValueChange === null
+          ? "—"
+          : signedDisplayValue(point.displayValueChange, currency);
+    if (changeText !== null) {
+      rows.push({ label: t("tooltip.change"), value: changeText, muted: true });
     }
-    if (typeof point.valueVsStart === "number") {
-      rows.push({ label: t("tooltip.sinceStart"), value: signedAmount(point.valueVsStart, currency), muted: true });
+    const sinceStartText =
+      point.displayValueVsStart === undefined
+        ? typeof point.valueVsStart === "number"
+          ? signedAmount(point.valueVsStart, currency, rate)
+          : null
+        : point.displayValueVsStart === null
+          ? "—"
+          : signedDisplayValue(point.displayValueVsStart, currency);
+    if (sinceStartText !== null) {
+      rows.push({ label: t("tooltip.sinceStart"), value: sinceStartText, muted: true });
     }
   }
 
@@ -145,23 +173,28 @@ export function PortfolioTooltip({
       value:
         mode === "return"
           ? signedPercent(point.benchmarkReturn ?? 0)
-          : displayAmount(point.benchmark, currency),
+          : displayAmount(point.benchmark, currency, rate),
       color: CHART_TOKENS.gold,
       muted: true,
     });
   }
 
   if (point.netFlow !== 0) {
-    rows.push({ label: t("tooltip.netFlow"), value: signedAmount(point.netFlow, currency), muted: true });
+    rows.push({ label: t("tooltip.netFlow"), value: signedAmount(point.netFlow, currency, rate), muted: true });
   }
+
+  const footer =
+    rate !== null
+      ? `${t("tooltip.rate", { rate: formatNumber(rate) })}${point.rateDate ? ` · ${point.rateDate}` : ""}${
+          point.rateMatchesDate === false ? ` (${t("tooltip.rateStale")})` : ""
+        }`
+      : undefined;
 
   return (
     <TooltipSurface
       title={formatDate(point.date, "long", intl)}
       rows={rows}
-      footer={
-        currency === "USD" ? t("tooltip.rate", { rate: formatNumber(USD_TO_TOMAN) }) : undefined
-      }
+      footer={footer}
     />
   );
 }
@@ -169,7 +202,7 @@ export function PortfolioTooltip({
 /**
  * Presentational slice card shared by the recharts tooltips and the hover
  * tooltip on the stacked allocation strip, so every allocation surface reads
- * identically.
+ * identically. Uses the API rate from the dashboard context.
  */
 export function AllocationSliceTooltip({
   slice,
@@ -179,20 +212,19 @@ export function AllocationSliceTooltip({
   currency: Currency;
 }) {
   const t = useTranslate();
-  return (
-    <TooltipSurface
-      title={slice.label}
-      rows={[
-        {
-          label: t("tooltip.allocation"),
-          value: `${formatNumber(slice.percentage, { digits: 1 })}%`,
-          color: slice.color,
-        },
-        { label: t("tooltip.value"), value: displayAmount(slice.value, currency) },
-      ]}
-      footer={slice.location || undefined}
-    />
-  );
+  const { usdToTomanRate } = useDashboardPreferences();
+  const rows: TooltipRow[] = [
+    {
+      label: t("tooltip.allocation"),
+      value: `${formatNumber(slice.percentage, { digits: 1 })}%`,
+      color: slice.color,
+    },
+    { label: t("tooltip.value"), value: displayAmount(slice.value, currency, usdToTomanRate) },
+  ];
+  if (slice.location) {
+    rows.push({ label: t("tooltip.location"), value: slice.location, muted: true });
+  }
+  return <TooltipSurface title={slice.label} rows={rows} />;
 }
 
 export function AllocationTooltip({

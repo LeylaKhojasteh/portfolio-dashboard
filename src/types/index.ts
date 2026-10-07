@@ -51,10 +51,26 @@ export interface Transaction {
 export interface PortfolioPoint {
   /** ISO-8601 date string (yyyy-mm-dd). */
   date: string;
-  /** Portfolio value in USD. */
-  value: number;
-  /** Net deposits over USD within the same day, used for the ROI line. */
+  /** Total portfolio value that day, in USD. */
+  portfolioValue: number;
+  /** Net external cash moved that day (deposits − withdrawals), in USD. */
   netFlow: number;
+  /**
+   * Investment-only value, or null when completeness is not provable. Never
+   * present recorded value growth as an investment return.
+   */
+  performanceValue: number | null;
+  /** Completeness of this date's valuation. */
+  valuationStatus?: "complete" | "unknown" | "partial" | "none";
+  isCompleteValuation?: boolean;
+  hasUnknownValue?: boolean;
+  freshAssetCount?: number;
+  trackedAssetCount?: number;
+  /** Latest FX rate on or before this date, used to convert THIS point. */
+  usdToToman?: number | null;
+  rateDate?: string | null;
+  /** True when the rate was observed on this exact date. */
+  rateMatchesDate?: boolean;
 }
 
 export interface AllocationSlice {
@@ -77,7 +93,8 @@ export type KpiAccent = "neutral" | "positive" | "negative" | "accent";
 export type KpiTrendLabel =
   | { kind: "vsPreviousRange" }
   | { kind: "vsPreviousMonth" }
-  | { kind: "lastDays"; days: number };
+  | { kind: "lastDays"; days: number }
+  | { kind: "partialCoverage" };
 
 export interface KpiCardData {
   id: string;
@@ -88,9 +105,13 @@ export interface KpiCardData {
   value: number;
   /** Decimal places for the main value. */
   precision?: number;
-  /** Signed percentage change for the selected window. */
-  trend: number;
+  /** When set, rendered verbatim instead of the numeric value (e.g. an em dash). */
+  displayValue?: string;
+  /** Signed percentage change for the selected window, or null when unknown. */
+  trend: number | null;
   trendLabel: KpiTrendLabel;
+  /** When set, rendered verbatim instead of the trend label (e.g. quote time). */
+  note?: string;
   /** Latest samples for the card's sparkline. */
   sparkline: number[];
   accent: KpiAccent;

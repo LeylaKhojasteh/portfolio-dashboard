@@ -15,6 +15,10 @@ export function notFoundError(message = "Not found") {
   return new ApiError(404, message);
 }
 
+export function conflict(message = "Conflict") {
+  return new ApiError(409, message);
+}
+
 export function internalError(message = "Internal server error") {
   return new ApiError(500, message);
 }

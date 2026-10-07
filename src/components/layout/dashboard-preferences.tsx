@@ -8,6 +8,14 @@ export interface DashboardPreferences {
   dateRange: DateRange;
   setCurrency: (currency: Currency) => void;
   setDateRange: (range: DateRange) => void;
+  /** Latest observed USD→Toman rate from the API; null when unavailable. */
+  usdToTomanRate: number | null;
+  /** Date the rate was observed, or null. */
+  rateDate: string | null;
+  /** True when the rate was observed on the latest valuation date (day match). */
+  rateMatchesValuationDate: boolean;
+  /** Whole days between the rate date and today — freshness, not the day match. */
+  rateAgeDays: number | null;
 }
 
 /**

@@ -16,7 +16,11 @@ function mapTransaction(
     from_location: string | null;
     to_location: string | null;
     to_asset_id: number | null;
-    assets_transactions_asset_idToassets: { name: string; location: string } | null;
+    price_currency: string | null;
+    fee_currency: string | null;
+    is_external: boolean | null;
+    quantity_kind: string | null;
+    assets_transactions_asset_idToassets: { name: string; location: string; native_currency: string } | null;
   },
   language: Language,
 ): TransactionDto {
@@ -37,12 +41,52 @@ function mapTransaction(
     fromLocation: tx.from_location,
     toLocation: tx.to_location,
     toAssetId: tx.to_asset_id,
+    nativeCurrency: tx.assets_transactions_asset_idToassets?.native_currency ?? "USD",
+    priceCurrency: tx.price_currency,
+    feeCurrency: tx.fee_currency,
+    isExternal: tx.is_external,
+    quantityKind: tx.quantity_kind,
   };
 }
 
 export const transactionRepository = {
-  async getRecentTransactions(limit = 50, language: Language = "EN"): Promise<TransactionDto[]> {
+  async getAllTransactions(portfolioId: number, language: Language = "EN"): Promise<TransactionDto[]> {
     const transactions = await prisma.transactions.findMany({
+      where: { assets_transactions_asset_idToassets: { portfolio_id: portfolioId } },
+      orderBy: { transaction_date: "asc" },
+      select: {
+        id: true,
+        asset_id: true,
+        transaction_type: true,
+        quantity: true,
+        price_per_unit: true,
+        fee: true,
+        transaction_date: true,
+        group_id: true,
+        notes: true,
+        from_location: true,
+        to_location: true,
+        to_asset_id: true,
+        price_currency: true,
+        fee_currency: true,
+        is_external: true,
+        quantity_kind: true,
+                        assets_transactions_asset_idToassets: {
+          select: { name: true, location: true, native_currency: true },
+        },
+      },
+    });
+
+    return transactions.map((tx) => mapTransaction(tx, language));
+  },
+
+  async getRecentTransactions(
+    portfolioId: number,
+    limit = 50,
+    language: Language = "EN",
+  ): Promise<TransactionDto[]> {
+    const transactions = await prisma.transactions.findMany({
+      where: { assets_transactions_asset_idToassets: { portfolio_id: portfolioId } },
       orderBy: { transaction_date: "desc" },
       take: limit,
       select: {
@@ -58,8 +102,12 @@ export const transactionRepository = {
         from_location: true,
         to_location: true,
         to_asset_id: true,
-        assets_transactions_asset_idToassets: {
-          select: { name: true, location: true },
+        price_currency: true,
+        fee_currency: true,
+        is_external: true,
+        quantity_kind: true,
+                        assets_transactions_asset_idToassets: {
+          select: { name: true, location: true, native_currency: true },
         },
       },
     });
@@ -67,9 +115,14 @@ export const transactionRepository = {
     return transactions.map((tx) => mapTransaction(tx, language));
   },
 
-  async getTransactionsByAsset(assetId: number, language: Language = "EN"): Promise<TransactionDto[]> {
+  async getTransactionsByAsset(
+    assetId: number,
+    portfolioId: number,
+    language: Language = "EN",
+  ): Promise<TransactionDto[]> {
     const transactions = await prisma.transactions.findMany({
-      where: { asset_id: assetId },
+      // The asset filter must not bypass ownership: scope through the asset's portfolio.
+      where: { asset_id: assetId, assets_transactions_asset_idToassets: { portfolio_id: portfolioId } },
       orderBy: { transaction_date: "desc" },
       select: {
         id: true,
@@ -84,8 +137,12 @@ export const transactionRepository = {
         from_location: true,
         to_location: true,
         to_asset_id: true,
-        assets_transactions_asset_idToassets: {
-          select: { name: true, location: true },
+        price_currency: true,
+        fee_currency: true,
+        is_external: true,
+        quantity_kind: true,
+                        assets_transactions_asset_idToassets: {
+          select: { name: true, location: true, native_currency: true },
         },
       },
     });

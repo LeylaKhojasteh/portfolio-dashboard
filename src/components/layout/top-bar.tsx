@@ -10,6 +10,7 @@ import { LOCALES, LOCALE_LIST, type Locale } from "@/locales";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { MobileControls } from "@/components/layout/mobile-controls";
+import { PortfolioSwitcher } from "@/components/layout/portfolio-switcher";
 import { Dropdown } from "@/components/ui/dropdown";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 
@@ -20,7 +21,10 @@ interface TopBarProps {
   onCurrencyChange: (currency: Currency) => void;
   dateRange: DateRange;
   onDateRangeChange: (range: DateRange) => void;
-  lastUpdate: string | Date | null;
+  /** Latest holding valuation date, or null. Not a transaction or rate date. */
+  valuationDate: string | null;
+  /** True when the tracked assets were valued on different dates. */
+  valuationDatesDiffer: boolean;
 }
 
 export function TopBar({
@@ -28,7 +32,8 @@ export function TopBar({
   onCurrencyChange,
   dateRange,
   onDateRangeChange,
-  lastUpdate,
+  valuationDate,
+  valuationDatesDiffer,
 }: TopBarProps) {
   const t = useTranslate();
   const { locale, setLocale, numericIntl } = useLocale();
@@ -59,6 +64,8 @@ export function TopBar({
           </h1>
         </div>
 
+        <PortfolioSwitcher className="shrink-0" />
+
         {/* Desktop / wide tablet: inline controls */}
         <div className="hidden items-center gap-3 lg:flex">
           <Dropdown
@@ -88,9 +95,13 @@ export function TopBar({
 
           <span className="hidden items-center gap-1.5 text-[10.5px] whitespace-nowrap text-ink-muted xl:flex">
             <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
-            {t("topbar.lastUpdate")}{" "}
+            {t("topbar.valuationDate")}{" "}
             <span className="numeric text-ink-soft">
-              {lastUpdate ? formatDate(typeof lastUpdate === "string" ? lastUpdate.slice(0, 10) : lastUpdate.toISOString().slice(0, 10), "long", numericIntl) : "—"}
+              {valuationDate === null
+                ? "—"
+                : valuationDatesDiffer
+                  ? t("topbar.valuationDatesDiffer")
+                  : formatDate(valuationDate, "long", numericIntl)}
             </span>
           </span>
 

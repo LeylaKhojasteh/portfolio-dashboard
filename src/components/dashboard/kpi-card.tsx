@@ -29,6 +29,7 @@ function trendLabelText(card: KpiCardData, rangeLabel: string, t: ReturnType<typ
   const label = card.trendLabel;
   if (label.kind === "vsPreviousRange") return t("kpi.vsPreviousRange", { range: rangeLabel });
   if (label.kind === "vsPreviousMonth") return t("kpi.vsPreviousMonth");
+  if (label.kind === "partialCoverage") return t("kpi.partialCoverage");
   return t("kpi.lastDays", { days: label.days });
 }
 
@@ -51,13 +52,19 @@ export function KpiCard({ card, rangeLabel, className }: KpiCardProps) {
 
       <div className="mt-2 flex items-end justify-between gap-2">
         <p className="numeric flex min-w-0 items-baseline gap-0.5 text-[1.25rem] leading-none font-semibold tracking-tight text-ink">
-          {card.prefix ? (
-            <span className="text-[0.72rem] font-medium text-ink-muted">{card.prefix}</span>
-          ) : null}
-          {formatNumber(card.value, { digits: card.precision ?? 0, compact })}
-          {card.suffix ? (
-            <span className="text-[0.62rem] font-medium tracking-wide text-ink-muted">{card.suffix}</span>
-          ) : null}
+          {card.displayValue ? (
+            card.displayValue
+          ) : (
+            <>
+              {card.prefix ? (
+                <span className="text-[0.72rem] font-medium text-ink-muted">{card.prefix}</span>
+              ) : null}
+              {formatNumber(card.value, { digits: card.precision ?? 0, compact })}
+              {card.suffix ? (
+                <span className="text-[0.62rem] font-medium tracking-wide text-ink-muted">{card.suffix}</span>
+              ) : null}
+            </>
+          )}
         </p>
 
         <Sparkline
@@ -70,7 +77,7 @@ export function KpiCard({ card, rangeLabel, className }: KpiCardProps) {
 
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <TrendIndicator value={card.trend} />
-        <span className="truncate text-[10.5px] text-ink-faint">{trendLabelText(card, rangeLabel, t)}</span>
+        <span className="truncate text-[10.5px] text-ink-faint">{card.note ?? trendLabelText(card, rangeLabel, t)}</span>
       </div>
     </Card>
   );

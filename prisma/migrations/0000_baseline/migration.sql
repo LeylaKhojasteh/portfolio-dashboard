@@ -1,0 +1,9 @@
+-- Baseline: the four financial tables (assets, asset_holdings, transactions,
+-- market_indicators) already existed in this database before Prisma migrations
+-- were introduced. They are recorded as the baseline starting point only; this
+-- migration intentionally contains no DDL because those tables are not created,
+-- altered or dropped here.
+--
+-- The remaining tables (users, portfolios, sessions, accounts,
+-- password_reset_tokens) and assets.portfolio_id / users.auth_user_id are added
+-- incrementally by 0001 and 0002.

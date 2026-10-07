@@ -1,11 +1,9 @@
+import { withPortfolio } from "@/lib/api/guard";
 import { portfolioService } from "@/lib/services/portfolio.service";
-import { ok, serverError } from "@/lib/api/response";
+import { ok } from "@/lib/api/response";
 
-export async function GET() {
-  try {
-    const data = await portfolioService.getDashboardSummary();
-    return ok(data);
-  } catch {
-    return serverError("Failed to fetch portfolio summary");
-  }
+export async function GET(request: Request) {
+  return withPortfolio(request, async ({ portfolioId }) =>
+    ok(await portfolioService.getDashboardSummary(portfolioId)),
+  );
 }

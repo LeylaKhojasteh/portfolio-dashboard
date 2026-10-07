@@ -11,8 +11,8 @@ const TONE_STYLES: Record<KpiAccent, string> = {
 };
 
 interface TrendIndicatorProps {
-  /** Signed percentage change. */
-  value: number;
+  /** Signed percentage change, or null/undefined when unknown. */
+  value: number | null;
   label?: string;
   tone?: KpiAccent;
   digits?: number;
@@ -21,9 +21,10 @@ interface TrendIndicatorProps {
 
 /** Compact arrow + percentage pill used by KPI cards, tables and asset rows. */
 export function TrendIndicator({ value, label, tone, digits = 2, className }: TrendIndicatorProps) {
-  const direction: TrendDirection = trendDirection(value);
-  const autoTone: KpiAccent = direction === "down" ? "negative" : "positive";
-  const Icon = direction === "up" ? TrendingUp : direction === "down" ? TrendingDown : Minus;
+  const unknown = value === null || value === undefined || !Number.isFinite(value);
+  const direction: TrendDirection = unknown ? "flat" : trendDirection(value);
+  const autoTone: KpiAccent = direction === "down" ? "negative" : direction === "up" ? "positive" : "neutral";
+  const Icon = unknown || direction === "flat" ? Minus : direction === "up" ? TrendingUp : TrendingDown;
   const sign = direction === "up" ? "+" : direction === "down" ? "−" : "";
 
   return (
@@ -35,7 +36,7 @@ export function TrendIndicator({ value, label, tone, digits = 2, className }: Tr
         )}
       >
         <Icon className="size-2.5" strokeWidth={2.4} aria-hidden />
-        {`${sign}${formatNumber(Math.abs(value), { digits })}%`}
+        {unknown ? "—" : `${sign}${formatNumber(Math.abs(value), { digits })}%`}
       </span>
       {label ? <span className="truncate text-[11px] text-ink-faint">{label}</span> : null}
     </div>
@@ -43,7 +44,10 @@ export function TrendIndicator({ value, label, tone, digits = 2, className }: Tr
 }
 
 /** Non-interactive text version of the same trend, for dense table cells. */
-export function TrendValue({ value, digits = 2 }: { value: number; digits?: number }) {
+export function TrendValue({ value, digits = 2 }: { value: number | null; digits?: number }) {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
+    return <span className="numeric text-[11.5px] font-semibold text-ink-muted">—</span>;
+  }
   const direction = trendDirection(value);
   const sign = direction === "up" ? "+" : direction === "down" ? "−" : "";
   return (

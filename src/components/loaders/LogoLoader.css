@@ -1,0 +1,11 @@
+
+.logo-loader { --loader-size: 80px; --loader-bg: #faf9f6; display: grid; place-items: center; }
+.logo-loader--fullscreen { position: fixed; inset: 0; z-index: 9999; background: var(--loader-bg); opacity: 1; transition: opacity 240ms ease; }
+.logo-loader--exiting { opacity: 0; pointer-events: none; }
+.logo-loader__mark { display: block; width: var(--loader-size); height: var(--loader-size); }
+.logo-loader__piece { animation: logo-loader-breathe 1500ms cubic-bezier(.45,0,.2,1) infinite; }
+.logo-loader__piece--green { --dx: -2.2px; --dy: 1.6px; animation-delay: 0ms; }
+.logo-loader__piece--gold { --dx: 1.9px; --dy: -1.9px; animation-delay: 110ms; }
+.logo-loader__piece--red { --dx: 2.4px; --dy: 1.2px; animation-delay: 220ms; }
+@keyframes logo-loader-breathe { 0%, 16%, 78%, 100% { transform: translate(0,0); } 42% { transform: translate(var(--dx),var(--dy)); } }
+@media (prefers-reduced-motion: reduce) { .logo-loader__piece { animation: none; } .logo-loader--fullscreen { transition: none; } }

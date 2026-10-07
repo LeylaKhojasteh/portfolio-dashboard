@@ -16,4 +16,11 @@ export interface TransactionDto {
   fromLocation: string | null;
   toLocation: string | null;
   toAssetId: number | null;
+  /** DB native_currency of the leg's asset (USD/TOMAN), for flow conversion. */
+  nativeCurrency: string;
+  /** Stage 3 explicit fields; null on legacy rows (unknown). */
+  priceCurrency: string | null;
+  feeCurrency: string | null;
+  isExternal: boolean | null;
+  quantityKind: string | null;
 }

@@ -2,33 +2,38 @@
 
 import type { PaletteKey } from "@/lib/chart-theme";
 import { useDashboardPreferences } from "@/components/layout/dashboard-preferences";
+import { usePortfolio } from "@/components/layout/portfolio-provider";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
-import { formatMoney, formatNumber, toToman } from "@/lib/format";
+import { formatNumber, formatUsdInCurrency } from "@/lib/format";
 import { AllocationDonutChart } from "@/components/charts/allocation-donut-chart";
 import { AssetIcon } from "@/components/ui/asset-icon";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useEffect, useState } from "react";
 import { getAnalytics, type AllocationSliceApiDto as Slice } from "@/lib/api-client/analytics";
+import { PortfolioEmptyNotice, RetryNotice } from "@/components/dashboard/portfolio-state";
 
 /** Row 2 right — donut of weights plus a colour-matched, column-aligned legend. */
 export function AllocationDonutCard() {
   const t = useTranslate();
   const { locale } = useLocale();
-  const { currency } = useDashboardPreferences();
-  const money = (usd: number) =>
-    formatMoney(currency === "USD" ? usd : toToman(usd), currency, { compact: currency === "TOMAN" });
+  const { currency, usdToTomanRate } = useDashboardPreferences();
+  const { selectedId, loading: portfoliosLoading, error: listError, errorKind: listErrorKind, refresh: refreshPortfolios } = usePortfolio();
+  const money = (usd: number | null) =>
+    formatUsdInCurrency(usd, currency, usdToTomanRate, { compact: currency === "TOMAN" });
 
   const [slices, setSlices] = useState<Slice[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (selectedId === null) return;
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(null);
 
-    getAnalytics(locale)
+    getAnalytics(selectedId, locale)
       .then((data) => {
         if (!cancelled) {
           setSlices(data.allocation);
@@ -45,9 +50,9 @@ export function AllocationDonutCard() {
     return () => {
       cancelled = true;
     };
-  }, [locale]);
+  }, [locale, selectedId, attempt]);
 
-  if (loading) {
+  if (portfoliosLoading || (selectedId !== null && loading)) {
     return (
       <Card className="h-full">
         <CardHeader title={t("donut.title")} />
@@ -58,12 +63,27 @@ export function AllocationDonutCard() {
     );
   }
 
+  if (listErrorKind !== null) {
+    return <RetryNotice message={listError ?? t("portfolio.loadError")} onRetry={() => void refreshPortfolios()} className="h-full" />;
+  }
+
+  if (selectedId === null) {
+    return <PortfolioEmptyNotice className="h-full" />;
+  }
+
   if (error) {
     return (
       <Card className="h-full">
         <CardHeader title={t("donut.title")} />
-        <div className="flex flex-1 items-center justify-center px-4 py-8 text-[11px] text-negative">
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-[11px] text-negative">
           {error}
+          <button
+            type="button"
+            onClick={() => setAttempt((value) => value + 1)}
+            className="rounded border border-line bg-surface-sunken px-2.5 py-1 text-[10.5px] font-semibold text-ink"
+          >
+            {t("portfolio.retry")}
+          </button>
         </div>
       </Card>
     );
@@ -74,12 +94,13 @@ export function AllocationDonutCard() {
       <CardHeader title={t("donut.title")} />
 
       <div className="px-4">
-        <AllocationDonutChart data={slices} currency={currency} />
+        <AllocationDonutChart data={slices} currency={currency} rate={usdToTomanRate} />
       </div>
 
       <div className="mt-auto">
-        <div className="grid grid-cols-[1fr_48px_76px] items-center gap-2 border-t border-line-soft px-4 py-1">
+        <div className="grid grid-cols-[minmax(0,1fr)_56px_42px_64px] items-center gap-2 border-t border-line-soft px-4 py-1">
           <span className="th-eyebrow">{t("donut.colAsset")}</span>
+          <span className="th-eyebrow">{t("donut.colLocation")}</span>
           <span className="th-eyebrow text-end">{t("donut.colWeight")}</span>
           <span className="th-eyebrow text-end">{t("donut.colValue")}</span>
         </div>
@@ -88,23 +109,21 @@ export function AllocationDonutCard() {
             <li
               key={slice.assetId}
               title={slice.location ? `${slice.label} · ${slice.location}` : slice.label}
-              className="grid grid-cols-[1fr_48px_76px] items-center gap-2 px-4 py-1 transition-colors hover:bg-accent-soft/50"
+              className="grid grid-cols-[minmax(0,1fr)_56px_42px_64px] items-center gap-2 px-4 py-1 transition-colors hover:bg-accent-soft/50"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <AssetIcon assetId={slice.id as PaletteKey} size={16} />
-                <span className="min-w-0">
-                  <span className="block truncate text-[11px] leading-[1.15] font-medium tracking-tight text-ink">
-                    {slice.label}
-                  </span>
-                  <span className="block truncate text-[9px] leading-[1.15] text-ink-faint">
-                    {slice.location || "—"}
-                  </span>
+                <span className="min-w-0 truncate text-[11px] leading-[1.15] font-medium tracking-tight text-ink">
+                  {slice.label}
                 </span>
+              </span>
+              <span className="truncate text-[10px] leading-[1.15] text-ink-muted" title={slice.location || undefined}>
+                {slice.location || "—"}
               </span>
               <span className="numeric text-end text-[11px] text-ink-muted">
                 {formatNumber(slice.percentage, { digits: 1 })}%
               </span>
-              <span className="numeric text-end text-[11px] font-semibold tracking-tight text-ink">
+              <span className="numeric truncate text-end text-[11px] font-semibold tracking-tight text-ink">
                 {money(slice.value)}
               </span>
             </li>

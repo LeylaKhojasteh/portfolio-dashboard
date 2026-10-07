@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
+import { usePortfolio } from "@/components/layout/portfolio-provider";
 import { formatDay, formatNumber } from "@/lib/format";
 import {
   getAnalytics,
@@ -17,14 +18,17 @@ function AnalyticsPageContent() {
   const [data, setData] = useState<AnalyticsApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const { selectedId, loading: portfoliosLoading, error: listError, errorKind: listErrorKind, refresh: refreshPortfolios } = usePortfolio();
 
   useEffect(() => {
+    if (selectedId === null) return;
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(null);
 
-    getAnalytics(locale)
+    getAnalytics(selectedId, locale)
       .then((result) => {
         if (!cancelled) {
           setData(result);
@@ -41,9 +45,9 @@ function AnalyticsPageContent() {
     return () => {
       cancelled = true;
     };
-  }, [locale]);
+  }, [locale, selectedId, attempt]);
 
-  if (loading) {
+  if (portfoliosLoading || (selectedId !== null && loading)) {
     return (
       <div className="flex items-center justify-center rounded-xl border border-line bg-surface px-4 py-10 text-[11px] text-ink-muted">
         {"Loading..."}
@@ -51,10 +55,40 @@ function AnalyticsPageContent() {
     );
   }
 
+  if (listErrorKind !== null) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-10 text-[11px] text-negative">
+        {listError ?? t("portfolio.loadError")}
+        <button
+          type="button"
+          onClick={() => void refreshPortfolios()}
+          className="rounded border border-line bg-surface-sunken px-2.5 py-1 text-[10.5px] font-semibold text-ink"
+        >
+          {t("portfolio.retry")}
+        </button>
+      </div>
+    );
+  }
+
+  if (selectedId === null) {
+    return (
+      <div className="flex items-center justify-center rounded-xl border border-line bg-surface px-4 py-10 text-[11px] text-ink-muted">
+        {t("portfolio.createFirst")}
+      </div>
+    );
+  }
+
   if (error || !data) {
     return (
-      <div className="flex items-center justify-center rounded-xl border border-line bg-surface px-4 py-10 text-[11px] text-negative">
+      <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 py-10 text-[11px] text-negative">
         {error ?? "No data"}
+        <button
+          type="button"
+          onClick={() => setAttempt((value) => value + 1)}
+          className="rounded border border-line bg-surface-sunken px-2.5 py-1 text-[10.5px] font-semibold text-ink"
+        >
+          {t("portfolio.retry")}
+        </button>
       </div>
     );
   }

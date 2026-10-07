@@ -1,17 +1,20 @@
 "use client";
 
 import { useMemo, useState, useEffect } from "react";
-import type { DateRange, PerformanceMode } from "@/types";
+import type { PerformanceMode } from "@/types";
 import { cx } from "@/lib/cx";
 import { CHART_TOKENS } from "@/lib/chart-theme";
-import { formatMoney, formatNumber, toToman } from "@/lib/format";
+import { formatNumber, formatUsdInCurrency } from "@/lib/format";
 import {
   computeFxEffect,
   computePerformanceMetrics,
   buildPerformanceSeries,
 } from "@/lib/performance";
 import { DATE_RANGE_OPTIONS } from "@/lib/constants";
+import { filterByRange, type DatedValue } from "@/lib/series";
 import { useDashboardPreferences } from "@/components/layout/dashboard-preferences";
+import { usePortfolio } from "@/components/layout/portfolio-provider";
+import { PortfolioEmptyNotice, RetryNotice } from "@/components/dashboard/portfolio-state";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { PortfolioGrowthChart } from "@/components/charts/portfolio-growth-chart";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -30,30 +33,29 @@ function toneClass(value: number): string {
   return "text-ink";
 }
 
-function sliceByRange<T>(series: T[], range: DateRange): T[] {
-  const days = DATE_RANGE_OPTIONS.find((option) => option.value === range)?.days ?? 365;
-  return series.slice(Math.max(series.length - days, 0));
-}
-
 /** Row 2 left — portfolio value over the selected window. */
 export function PerformanceCard() {
   const t = useTranslate();
   const { intl } = useLocale();
-  const { currency, dateRange, setDateRange } = useDashboardPreferences();
+  const { currency, dateRange, setDateRange, usdToTomanRate } = useDashboardPreferences();
+  const { selectedId, loading: portfoliosLoading, error: listError, errorKind: listErrorKind, refresh: refreshPortfolios } = usePortfolio();
   const [mode, setMode] = useState<PerformanceMode>("value");
   const [showBenchmark, setShowBenchmark] = useState(false);
 
   const [data, setData] = useState<PerformanceApiResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (selectedId === null) return;
+
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(null);
 
-    getPerformance()
+    getPerformance(selectedId)
       .then((res) => {
         if (!cancelled) {
           setData(res);
@@ -70,33 +72,35 @@ export function PerformanceCard() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [selectedId, attempt]);
+
+  const portfolioEndDate = data?.portfolio[data.portfolio.length - 1]?.date;
 
   const points = useMemo(() => {
     if (!data) return [];
-    return sliceByRange(data.portfolio, dateRange);
-  }, [data, dateRange]);
-
-  const btc = useMemo(() => {
-    if (!data) return [];
-    return sliceByRange(data.btc, dateRange);
-  }, [data, dateRange]);
+    return filterByRange(data.portfolio, dateRange, portfolioEndDate);
+  }, [data, dateRange, portfolioEndDate]);
 
   const rates = useMemo(() => {
     if (!data) return [];
-    return sliceByRange(data.rates, dateRange);
-  }, [data, dateRange]);
+    const dated: DatedValue[] = data.rates
+      .map((value, i) => ({ date: data.rateDates[i], value }))
+      .filter((item): item is DatedValue => typeof item.date === "string" && Number.isFinite(item.value))
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+    return filterByRange(dated, dateRange, portfolioEndDate).map((item) => item.value);
+  }, [data, dateRange, portfolioEndDate]);
 
-  const series = useMemo(() => buildPerformanceSeries(points, btc), [points, btc]);
+  const series = useMemo(() => buildPerformanceSeries(points), [points]);
   const metrics = useMemo(() => computePerformanceMetrics(series), [series]);
   const fxEffect = useMemo(() => computeFxEffect(rates), [rates]);
 
-  const first = points[0]?.value ?? 0;
-  const last = points[points.length - 1]?.value ?? 0;
-  const changePercent = first === 0 ? 0 : ((last - first) / first) * 100;
+  const last = points[points.length - 1]?.portfolioValue ?? 0;
+  // The headline percentage is the cash-flow-adjusted return, not raw value
+  // growth (which would count deposits as performance). Null when unsupported.
+  const changePercent = metrics.periodReturn;
 
-  const money = (usd: number) =>
-    formatMoney(currency === "USD" ? usd : toToman(usd), currency, { compact: currency === "TOMAN" });
+  const money = (usd: number | null) =>
+    formatUsdInCurrency(usd, currency, usdToTomanRate, { compact: currency === "TOMAN" });
 
   const rangeLabelKey = DATE_RANGE_OPTIONS.find((option) => option.value === dateRange)?.labelKey;
   const rangeLabel = rangeLabelKey ? t(rangeLabelKey) : dateRange;
@@ -117,7 +121,7 @@ export function PerformanceCard() {
     stats.push({ label: t("performance.metrics.fxEffect"), value: signedPercent(fxEffect), tone: toneClass(fxEffect) });
   }
 
-  if (loading) {
+  if (portfoliosLoading || (selectedId !== null && loading)) {
     return (
       <Card className="h-full">
         <CardHeader
@@ -138,6 +142,14 @@ export function PerformanceCard() {
     );
   }
 
+  if (listErrorKind !== null) {
+    return <RetryNotice message={listError ?? t("portfolio.loadError")} onRetry={() => void refreshPortfolios()} className="h-full" />;
+  }
+
+  if (selectedId === null) {
+    return <PortfolioEmptyNotice className="h-full" />;
+  }
+
   if (error) {
     return (
       <Card className="h-full">
@@ -152,8 +164,15 @@ export function PerformanceCard() {
             </div>
           }
         />
-        <div className="flex flex-1 items-center justify-center px-4 py-8 text-[11px] text-negative">
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-[11px] text-negative">
           {error}
+          <button
+            type="button"
+            onClick={() => setAttempt((value) => value + 1)}
+            className="rounded border border-line bg-surface-sunken px-2.5 py-1 text-[10.5px] font-semibold text-ink"
+          >
+            {t("portfolio.retry")}
+          </button>
         </div>
       </Card>
     );
@@ -168,8 +187,8 @@ export function PerformanceCard() {
             <p className="eyebrow text-gold">{t("performance.value")}</p>
             <p className="numeric mt-1 flex items-baseline gap-2 text-[1.15rem] leading-none font-semibold tracking-tight text-gold-deep">
               {money(last)}
-              <span className={changePercent >= 0 ? "text-positive" : "text-negative"}>
-                {changePercent >= 0 ? "+" : ""}{formatNumber(changePercent, { digits: 1 })}%
+              <span className={changePercent === null ? "text-ink-muted" : changePercent >= 0 ? "text-positive" : "text-negative"}>
+                {changePercent === null ? "—" : `${changePercent >= 0 ? "+" : ""}${formatNumber(changePercent, { digits: 1 })}%`}
               </span>
             </p>
             <p className="mt-1 text-[10.5px] text-ink-muted">
@@ -231,6 +250,7 @@ export function PerformanceCard() {
           <PortfolioGrowthChart
             allPoints={data.portfolio}
             allBenchmark={data.btc}
+            allBenchmarkDates={data.btcDates}
             currency={currency}
             range={dateRange}
             mode={mode}

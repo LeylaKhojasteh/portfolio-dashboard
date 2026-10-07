@@ -8,12 +8,15 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --experimental-transform-types --test src/lib/data-contract.test.mjs src/lib/auth-security.test.mjs src/lib/transaction-contract.test.mjs src/lib/stage4.test.mjs src/lib/fx.test.mjs",
     "postinstall": "prisma skills sync || exit 0",
     "contract:emit": "prisma contract emit"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/orm-postgres": "^8.0.0-rc.14",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.117.2",
     "dotenv": "^18.0.5",
     "lucide-react": "^1.49.0",
     "next": "16.3.8",

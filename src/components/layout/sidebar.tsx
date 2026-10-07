@@ -7,6 +7,7 @@ import { NAV_ITEMS } from "@/lib/navigation";
 import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { NavIcon } from "@/components/ui/nav-icon";
 import { useTranslate } from "@/components/layout/locale-provider";
+import { usePortfolio } from "@/components/layout/portfolio-provider";
 
 export const SIDEBAR_WIDTH = {
   expanded: "w-[280px]",
@@ -25,6 +26,7 @@ interface SidebarProps {
 export function Sidebar({ collapsed, onNavigate, onMouseEnter, onMouseLeave, className }: SidebarProps) {
   const pathname = usePathname();
   const t = useTranslate();
+  const { signOut, signOutError } = usePortfolio();
 
   return (
     <aside
@@ -117,7 +119,7 @@ export function Sidebar({ collapsed, onNavigate, onMouseEnter, onMouseLeave, cla
         })}
       </nav>
 
-      {/* Account slot — there is no auth yet, so it invites a sign-in. */}
+      {/* Account slot — shows the signed-in identity and a sign-out action. */}
       <div className="shrink-0 border-t border-line-soft p-2.5">
         <div
           className={cx(
@@ -140,7 +142,20 @@ export function Sidebar({ collapsed, onNavigate, onMouseEnter, onMouseLeave, cla
               {t("account.loginHint")}
             </p>
           </div>
+
+          {!collapsed ? (
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="shrink-0 rounded border border-line px-2 py-1 text-[10px] font-semibold text-ink-muted transition-colors hover:text-ink"
+            >
+              {t("auth.signOut")}
+            </button>
+          ) : null}
         </div>
+        {signOutError ? (
+          <p className="mt-1.5 px-1 text-[10px] text-negative">{signOutError}</p>
+        ) : null}
       </div>
     </aside>
   );

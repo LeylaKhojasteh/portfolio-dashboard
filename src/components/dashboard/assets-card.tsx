@@ -1,12 +1,14 @@
 "use client";
 
-import { formatMoney, toToman } from "@/lib/format";
+import { formatMoneyOrDash, formatUsdInCurrency } from "@/lib/format";
 import { useDashboardPreferences } from "@/components/layout/dashboard-preferences";
+import { usePortfolio } from "@/components/layout/portfolio-provider";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { AssetIcon } from "@/components/ui/asset-icon";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useEffect, useState } from "react";
 import { getAssets, type AssetApiDto } from "@/lib/api-client/assets";
+import { PortfolioEmptyNotice, RetryNotice } from "@/components/dashboard/portfolio-state";
 import type { PaletteKey } from "@/lib/chart-theme";
 
 interface AssetRow extends AssetApiDto {
@@ -17,21 +19,24 @@ interface AssetRow extends AssetApiDto {
 export function AssetsCard() {
   const t = useTranslate();
   const { locale } = useLocale();
-  const { currency } = useDashboardPreferences();
-  const money = (usd: number) =>
-    formatMoney(currency === "USD" ? usd : toToman(usd), currency, { compact: currency === "TOMAN" });
+  const { currency, usdToTomanRate } = useDashboardPreferences();
+  const { selectedId, loading: portfoliosLoading, error: listError, errorKind: listErrorKind, refresh: refreshPortfolios } = usePortfolio();
+  const money = (usd: number | null) =>
+    formatUsdInCurrency(usd, currency, usdToTomanRate, { compact: currency === "TOMAN" });
 
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (selectedId === null) return;
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError(null);
 
-    getAssets(locale)
+    getAssets(selectedId, locale)
       .then((data) => {
         if (!cancelled) {
           const rows: AssetRow[] = data.map((item) => ({
@@ -52,9 +57,9 @@ export function AssetsCard() {
     return () => {
       cancelled = true;
     };
-  }, [locale]);
+  }, [locale, selectedId, attempt]);
 
-  if (loading) {
+  if (portfoliosLoading || (selectedId !== null && loading)) {
     return (
       <Card className="h-full overflow-hidden">
         <CardHeader title={t("assets.title")} divided />
@@ -65,12 +70,27 @@ export function AssetsCard() {
     );
   }
 
+  if (listErrorKind !== null) {
+    return <RetryNotice message={listError ?? t("portfolio.loadError")} onRetry={() => void refreshPortfolios()} className="h-full" />;
+  }
+
+  if (selectedId === null) {
+    return <PortfolioEmptyNotice className="h-full" />;
+  }
+
   if (error) {
     return (
       <Card className="h-full overflow-hidden">
         <CardHeader title={t("assets.title")} divided />
-        <div className="flex flex-1 items-center justify-center px-4 py-8 text-[11px] text-negative">
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-8 text-[11px] text-negative">
           {error}
+          <button
+            type="button"
+            onClick={() => setAttempt((value) => value + 1)}
+            className="rounded border border-line bg-surface-sunken px-2.5 py-1 text-[10.5px] font-semibold text-ink"
+          >
+            {t("portfolio.retry")}
+          </button>
         </div>
       </Card>
     );
@@ -176,10 +196,10 @@ export function AssetsCard() {
                 <td className="px-4 py-[3px] text-end whitespace-nowrap">
                   <span className="inline-flex items-baseline gap-1.5">
                     <span className="numeric text-[10.5px] font-medium text-ink-soft">
-                      {formatMoney(asset.nativeValue, asset.nativeCurrency)}
+                      {formatMoneyOrDash(asset.nativeValue, asset.nativeCurrency)}
                     </span>
                     <span className="text-[9px] font-semibold tracking-[0.06em] text-ink-faint uppercase">
-                      {asset.nativeCurrency}
+                      {asset.nativeCurrency ?? "—"}
                     </span>
                   </span>
                 </td>

@@ -17,11 +17,9 @@ import {
 import type { Currency, DateRange, PerformanceMode, PortfolioPoint } from "@/types";
 import { CHART_TOKENS } from "@/lib/chart-theme";
 import { formatDate, formatMoney } from "@/lib/format";
-import {
-  buildPerformanceSeries,
-  sliceByRange,
-  DATE_RANGE_OPTIONS,
-} from "@/lib/performance";
+import { buildPerformanceSeries } from "@/lib/performance";
+import { DATE_RANGE_OPTIONS } from "@/lib/constants";
+import { alignValues, filterByRange, type DatedValue } from "@/lib/series";
 import { PortfolioTooltip } from "@/components/charts/chart-tooltip";
 import { useTranslate } from "@/components/layout/locale-provider";
 import { usePrefersReducedMotion } from "@/lib/reduced-motion";
@@ -29,6 +27,8 @@ import { usePrefersReducedMotion } from "@/lib/reduced-motion";
 interface PortfolioGrowthChartProps {
   allPoints: PortfolioPoint[];
   allBenchmark: number[];
+  /** Dates aligned 1:1 with `allBenchmark`, used to align by date (not index). */
+  allBenchmarkDates?: string[];
   currency: Currency;
   range: DateRange;
   /** Whether the primary series is raw value, adjusted return or drawdown. */
@@ -53,6 +53,7 @@ function axisPercent(value: number): string {
 export function PortfolioGrowthChart({
   allPoints,
   allBenchmark,
+  allBenchmarkDates = [],
   currency,
   range,
   mode = "value",
@@ -65,17 +66,58 @@ export function PortfolioGrowthChart({
   const gradientId = `portfolio-area-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const tickDateStyle = range === "1Y" ? "month" : "axis";
 
-  const points = useMemo(() => sliceByRange(allPoints, range), [allPoints, range]);
-  const benchmark = useMemo(() => sliceByRange(allBenchmark, range), [allBenchmark, range]);
+  // The window ends at the portfolio series' own last date, so every consumer
+  // shares the same end basis. Filtering is by real date, not record count.
+  const endDate = allPoints[allPoints.length - 1]?.date;
+  const points = useMemo(() => filterByRange(allPoints, range, endDate), [allPoints, range, endDate]);
 
-  const series = useMemo(() => buildPerformanceSeries(points, benchmark), [points, benchmark]);
+  const benchmark = useMemo(() => {
+    if (!allBenchmarkDates.length) return allBenchmark.map(() => null);
+    const dated: DatedValue[] = allBenchmark
+      .map((value, i) => ({ date: allBenchmarkDates[i], value }))
+      .filter((item): item is DatedValue => typeof item.date === "string" && Number.isFinite(item.value))
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+    // Align to portfolio point dates; a date before the first source is null.
+    return alignValues(dated, points.map((point) => point.date));
+  }, [allBenchmark, allBenchmarkDates, points]);
 
-  const baseline = series[0]?.value ?? 0;
-  const average = series.reduce((total, point) => total + point.value, 0) / Math.max(series.length, 1);
+  // Value mode is converted per point with THAT point's dated rate, so a past
+  // valuation never borrows today's rate. Points without a usable rate become
+  // gaps (null) rather than a fabricated number. Change is the difference of two
+  // converted values, each at its own rate — never a USD delta at one rate.
+  const series = useMemo(() => {
+    const base = buildPerformanceSeries(points, benchmark);
+    const toDisplay = (usd: number, rate: number | null): number | null =>
+      currency === "USD" ? usd : rate !== null && rate > 0 ? usd * rate : null;
+    const displayValues = base.map((point) => {
+      const rate = typeof point.usdToToman === "number" ? point.usdToToman : null;
+      return toDisplay(point.portfolioValue, rate);
+    });
+    const firstDisplay = displayValues[0] ?? null;
+    return base.map((point, i) => {
+      const rate = typeof point.usdToToman === "number" ? point.usdToToman : null;
+      const displayValue = displayValues[i];
+      const previousDisplay = i > 0 ? displayValues[i - 1] : null;
+      return {
+        ...point,
+        displayValue,
+        displayBenchmark:
+          typeof point.benchmark === "number" ? toDisplay(point.benchmark, rate) : undefined,
+        displayValueChange:
+          displayValue !== null && previousDisplay !== null ? displayValue - previousDisplay : null,
+        displayValueVsStart:
+          displayValue !== null && firstDisplay !== null ? displayValue - firstDisplay : null,
+      };
+    });
+  }, [points, benchmark, currency]);
+
+  const baseline = series[0]?.displayValue ?? 0;
+  const average =
+    series.reduce((total, point) => total + (point.displayValue ?? 0), 0) / Math.max(series.length, 1);
 
   const isPercent = mode !== "value";
-  const dataKey = mode === "value" ? "value" : mode === "return" ? "roi" : "drawdown";
-  const benchmarkKey = mode === "return" ? "benchmarkReturn" : "benchmark";
+  const dataKey = mode === "value" ? "displayValue" : mode === "return" ? "roi" : "drawdown";
+  const benchmarkKey = mode === "return" ? "benchmarkReturn" : "displayBenchmark";
   const areaColor = mode === "drawdown" ? CHART_TOKENS.negative : CHART_TOKENS.line;
   const showFlowDots = mode !== "drawdown";
   const flows = showFlowDots ? series.filter((point) => point.netFlow !== 0) : [];
@@ -91,10 +133,8 @@ export function PortfolioGrowthChart({
       const endDate = series[end]?.date;
       if (startDate && endDate) {
         const option = DATE_RANGE_OPTIONS.find((opt) => {
-          const optPoints = sliceByRange(allPoints, opt.value);
-          const first = optPoints[0]?.date;
-          const last = optPoints[optPoints.length - 1]?.date;
-          return first === startDate && last === endDate;
+          const optPoints = filterByRange(allPoints, opt.value, allPoints[allPoints.length - 1]?.date);
+          return optPoints[0]?.date === startDate && optPoints[optPoints.length - 1]?.date === endDate;
         });
         if (option) onRangeChange(option.value);
       }
@@ -188,7 +228,7 @@ export function PortfolioGrowthChart({
             <ReferenceDot
               key={point.date}
               x={point.date}
-              y={mode === "return" ? point.roi : point.value}
+              y={mode === "return" ? point.roi ?? 0 : point.displayValue ?? 0}
               r={3}
               fill={CHART_TOKENS.gold}
               stroke={CHART_TOKENS.tooltipSurface}

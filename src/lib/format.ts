@@ -1,11 +1,8 @@
 import type { Currency, TrendDirection } from "@/types";
 
-/** Mock USD → Toman reference rate. Deliberately round: this build is demo data. */
-export const USD_TO_TOMAN = 100_000;
-
 export const CURRENCY_SYMBOL: Record<Currency, string> = {
   USD: "$",
-  TOMAN: "₮",
+  TOMAN: "T",
 };
 
 const plainFormatters = new Map<number, Intl.NumberFormat>();
@@ -52,6 +49,38 @@ export function formatMoney(value: number, currency: Currency, options: NumberFo
   return currency === "USD" ? formatUsd(value, options) : formatToman(value, options);
 }
 
+/**
+ * Formats an amount whose currency may be unknown. Returns an em dash rather
+ * than assuming USD, so an ambiguous value is never mislabelled.
+ */
+export function formatMoneyOrDash(
+  value: number | null | undefined,
+  currency: Currency | null | undefined,
+  options: NumberFormatOptions = {},
+): string {
+  if (value === null || value === undefined || currency === null || currency === undefined) return "—";
+  if (!Number.isFinite(value)) return "—";
+  return formatMoney(value, currency, options);
+}
+
+/**
+ * Formats a USD amount in the display currency using an EXPLICIT rate. The rate
+ * is never assumed: when Toman is requested without a rate the result is "—".
+ * The input is always the canonical USD amount, so a value is never converted
+ * twice — callers must not pre-convert.
+ */
+export function formatUsdInCurrency(
+  usd: number | null | undefined,
+  currency: Currency,
+  rate: number | null,
+  options: NumberFormatOptions = {},
+): string {
+  if (usd === null || usd === undefined || !Number.isFinite(usd)) return "—";
+  if (currency === "USD") return formatUsd(usd, options);
+  const converted = rate !== null && Number.isFinite(rate) && rate > 0 ? usd * rate : null;
+  return formatMoneyOrDash(converted, "TOMAN", options);
+}
+
 /** Crypto/stock quantities: precision scales with magnitude, trailing zeros trimmed. */
 export function formatQuantity(value: number): string {
   if (value === 0) return "0";
@@ -59,14 +88,6 @@ export function formatQuantity(value: number): string {
   const digits = abs >= 10_000 ? 0 : abs >= 100 ? 2 : abs >= 1 ? 4 : abs >= 0.01 ? 6 : 8;
   const formatted = plainFormatter(digits).format(value);
   return digits === 0 ? formatted : formatted.replace(/\.?0+$/, "");
-}
-
-export function toToman(usd: number): number {
-  return usd * USD_TO_TOMAN;
-}
-
-export function toUsd(toman: number): number {
-  return toman / USD_TO_TOMAN;
 }
 
 type DateStyle = "long" | "axis" | "month";

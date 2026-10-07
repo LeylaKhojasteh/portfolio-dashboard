@@ -5,8 +5,8 @@ export type Language = "EN" | "FA";
  * Persian source names → English display names. FA mode passes the name through.
  */
 const assetTranslations: Record<string, string> = {
-  "بیت کوین": "Bitcoin",
-  "بیتک": "Bitcoin",
+  "بیت کوین": "BTC",
+  "بیتک": "BTC",
   "اتریوم": "Ethereum",
   "سولانا": "Solana",
   "سویی": "Sui",
