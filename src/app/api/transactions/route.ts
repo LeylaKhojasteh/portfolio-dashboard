@@ -5,9 +5,10 @@ import { withPortfolio } from "@/lib/api/guard";
 import { translateAssetName, type Language } from "@/lib/i18n/assets";
 import { translateLocation } from "@/lib/i18n/locations";
 import { normalizeCurrency } from "@/lib/valuation";
+import { isUsdtAssetName } from "@/lib/usdt";
 import { computeTransactionValue } from "@/lib/transaction-value";
 import { createTransaction } from "@/lib/services/transaction-management.service";
-import { NEW_TRANSACTION_TYPES } from "@/lib/transaction-contract";
+import { NEW_TRANSACTION_TYPES, divideDecimals } from "@/lib/transaction-contract";
 
 const MAX_LIMIT = 200;
 
@@ -48,8 +49,23 @@ export async function GET(request: Request) {
       },
     });
 
+    // Destination asset names, resolved ONLY within this portfolio so a
+    // to_asset_id pointing elsewhere can never leak another portfolio's asset.
+    const toAssetIds = [
+      ...new Set(transactions.map((tx) => tx.to_asset_id).filter((value): value is number => value !== null)),
+    ];
+    const scopedToAssets = toAssetIds.length
+      ? await prisma.assets.findMany({
+          where: { id: { in: toAssetIds }, portfolio_id: portfolioId },
+          select: { id: true, name: true },
+        })
+      : [];
+    const toAssetNames = new Map(scopedToAssets.map((asset) => [asset.id, asset.name]));
+
     const data = transactions.map((tx) => {
       const related = tx.assets_transactions_asset_idToassets;
+      const isUsdt = isUsdtAssetName(related?.name);
+      const storedMonetaryAmount = tx.monetary_amount != null ? Number(tx.monetary_amount) : null;
       const projection = computeTransactionValue({
         transactionType: tx.transaction_type,
         quantity: tx.quantity != null ? Number(tx.quantity) : null,
@@ -60,16 +76,55 @@ export async function GET(request: Request) {
         feeCurrency: normalizeCurrency(tx.fee_currency),
         isExternal: tx.is_external,
         quantityKind: tx.quantity_kind,
+        monetaryAmount: storedMonetaryAmount,
+        isUsdt,
       });
       const assetName = related?.name ?? `Asset #${tx.asset_id}`;
       const assetLocation = related?.location ?? "";
 
+      // quantity_kind decides whether the stored quantity is a monetary amount
+      // ("cash") or asset units ("in-kind"); unknown stays unknown. A stored
+      // principal takes precedence so a rounded quantity never changes it.
+      let monetaryAmount: string | null = null;
+      let units: string | null = null;
+      if (tx.monetary_amount != null) monetaryAmount = tx.monetary_amount.toString();
+      if (tx.quantity != null) {
+        if (tx.quantity_kind === "cash") {
+          if (monetaryAmount === null) monetaryAmount = tx.quantity.toString();
+          units = tx.price_per_unit != null ? divideDecimals(tx.quantity.toString(), tx.price_per_unit.toString()) : null;
+        } else if (tx.quantity_kind === "in-kind") {
+          units = tx.quantity.toString();
+          if (monetaryAmount === null && tx.price_per_unit != null) monetaryAmount = tx.quantity.mul(tx.price_per_unit).toString();
+        }
+      }
+
       return {
+        // Every stored transactions column (raw, precision-preserving).
         id: tx.id,
         assetId: tx.asset_id,
+        transactionType: tx.transaction_type,
+        quantity: tx.quantity != null ? tx.quantity.toString() : null,
+        pricePerUnit: tx.price_per_unit != null ? tx.price_per_unit.toString() : null,
+        fee: tx.fee != null ? tx.fee.toString() : null,
+        transactionDate: tx.transaction_date ? tx.transaction_date.toISOString() : null,
+        groupId: tx.group_id,
+        notes: tx.notes,
+        fromLocation: tx.from_location,
+        toLocation: tx.to_location,
+        toAssetId: tx.to_asset_id,
+        priceCurrency: tx.price_currency,
+        feeCurrency: tx.fee_currency,
+        isExternal: tx.is_external,
+        quantityKind: tx.quantity_kind,
+        // Related display fields (asset_id name is scoped by the query).
         asset: assetName,
         assetDisplayName: translateAssetName(assetName, language),
         location: translateLocation(assetLocation, language),
+        assetCurrency: tx.assets_transactions_asset_idToassets?.native_currency ?? null,
+        toAssetName: tx.to_asset_id != null ? toAssetNames.get(tx.to_asset_id) ?? null : null,
+        // Derived monetary projection (separate from the stored columns).
+        monetaryAmount,
+        units,
         type: projection.kind ?? "TRANSFER",
         amount: projection.amount,
         value: projection.value,
@@ -77,17 +132,6 @@ export async function GET(request: Request) {
         date: tx.transaction_date
           ? tx.transaction_date.toISOString().slice(0, 10)
           : new Date().toISOString().slice(0, 10),
-        // Raw fields for editing (decimal strings preserve precision).
-        quantity: tx.quantity != null ? tx.quantity.toString() : null,
-        pricePerUnit: tx.price_per_unit != null ? tx.price_per_unit.toString() : null,
-        priceCurrency: tx.price_currency,
-        fee: tx.fee != null ? tx.fee.toString() : null,
-        feeCurrency: tx.fee_currency,
-        isExternal: tx.is_external,
-        quantityKind: tx.quantity_kind,
-        fromLocation: tx.from_location,
-        toLocation: tx.to_location,
-        toAssetId: tx.to_asset_id,
       };
     });
 

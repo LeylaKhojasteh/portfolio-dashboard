@@ -1,4 +1,5 @@
 import { rateForDate, type FxPoint } from "./fx.ts";
+import { USDT_USD_PARITY } from "./usdt.ts";
 
 /**
  * Pure performance engine primitives — no Prisma, no HTTP, no ambient clock.
@@ -11,13 +12,11 @@ import { rateForDate, type FxPoint } from "./fx.ts";
  */
 
 /**
- * Holdings record values, not ownership, so they cannot prove that the set of
- * assets tracked today equals the portfolio's membership on a past date. Until
- * a membership witness exists, a fully-valued date is "unknown", never
- * "complete". This constant makes that assumption explicit and testable.
+ * Owner-approved completeness rule: a date is a COMPLETE portfolio valuation
+ * when every asset PRESENT by that date (has a holding on or before it) was
+ * freshly valued on it, and all values converted. Assets added later are not
+ * part of an earlier valuation — adding one asset does not re-value the others.
  */
-export const HISTORICAL_MEMBERSHIP_PROVEN = false;
-
 export type ValuationStatus = "complete" | "unknown" | "partial" | "none";
 
 export interface HoldingSnapshot {
@@ -52,12 +51,14 @@ export interface ValuedDay {
   /** True when at least one holding could not be converted (missing rate/currency). */
   hasUnknownValue: boolean;
   freshAssetCount: number;
-  /** Every asset tracked anywhere in the data, used to judge completeness. */
+  /** Every asset tracked anywhere in the data. */
   trackedAssetCount: number;
-  /** Every tracked asset has a fresh holding on this date. */
+  /** Assets that have any holding on or before this date. */
+  presentAssetCount: number;
+  /** Every asset PRESENT by this date has a fresh holding on it. */
   allTrackedAssetsFresh: boolean;
   valuationStatus: ValuationStatus;
-  /** True only for a provably complete valuation (see HISTORICAL_MEMBERSHIP_PROVEN). */
+  /** True when every asset present by this date was freshly valued on it. */
   isCompleteValuation: boolean;
   /** True when at least one asset was freshly valued on this date. */
   hasSnapshot: boolean;
@@ -97,8 +98,12 @@ export interface TransactionFlowInput {
   /** Stage 3 explicit fields; null/undefined on legacy rows. */
   priceCurrency?: string | null;
   isExternal?: boolean | null;
-  /** "cash" | "in-kind" for NEW external rows. */
+  /** "cash" | "in-kind" for NEW/confirmed rows. */
   quantityKind?: string | null;
+  /** Owner-confirmed monetary principal, stored separately from quantity. */
+  monetaryAmount?: number | null;
+  /** True only for an explicitly identified USDT instrument. */
+  isUsdt?: boolean;
 }
 
 function toUsd(native: number, nativeCurrency: string | null, usdToToman: number | null): number | null {
@@ -162,39 +167,31 @@ export function computeDailyFlows(
         uncertain.add(date);
         continue;
       }
-      const kind = tx.quantityKind ?? null;
-      if (kind === "cash") {
-        // Cash amount in its explicit currency; no unit price is needed.
-        if (!tx.priceCurrency) {
-          uncertain.add(date);
-          continue;
+      // quantity_kind decides the monetary meaning of `quantity`.
+      const qk = tx.quantityKind ?? null;
+      let currency = tx.priceCurrency ?? null;
+      let nativeAmount: number | null = null;
+      if (qk === "cash") {
+        nativeAmount = tx.monetaryAmount ?? tx.quantity;
+      } else if (qk === "in-kind") {
+        if (tx.monetaryAmount != null) nativeAmount = tx.monetaryAmount;
+        else if (tx.pricePerUnit !== null) nativeAmount = tx.quantity * tx.pricePerUnit;
+        else if (tx.isUsdt) {
+          nativeAmount = tx.quantity * USDT_USD_PARITY;
+          currency = currency ?? "USD";
         }
-        const amount = toUsd(tx.quantity, tx.priceCurrency, rateFor(date));
-        if (amount === null) {
-          unknownRateCount += 1;
-          uncertain.add(date);
-          continue;
-        }
-        credit(date, type === "WITHDRAW" ? -amount : amount);
-        continue;
       }
-      if (kind === "in-kind") {
-        // Units without dated valuation evidence: monetary flow stays unknown.
+      if (nativeAmount === null || !currency) {
         uncertain.add(date);
         continue;
       }
-      // No explicit kind but priced externally (e.g. priced deposit).
-      if (tx.priceCurrency && tx.pricePerUnit !== null) {
-        const amount = toUsd(tx.quantity * tx.pricePerUnit, tx.priceCurrency, rateFor(date));
-        if (amount === null) {
-          unknownRateCount += 1;
-          uncertain.add(date);
-          continue;
-        }
-        credit(date, type === "WITHDRAW" ? -amount : amount);
+      const amount = toUsd(nativeAmount, currency, rateFor(date));
+      if (amount === null) {
+        unknownRateCount += 1;
+        uncertain.add(date);
         continue;
       }
-      uncertain.add(date);
+      credit(date, type === "WITHDRAW" ? -amount : amount);
       continue;
     }
 
@@ -252,6 +249,7 @@ export function buildValuationDays(
     let valueUsd = 0;
     let hasUnknownValue = false;
     let freshAssetCount = 0;
+    let presentAssetCount = 0;
 
     for (const rows of byAsset.values()) {
       let latest: HoldingSnapshot | null = null;
@@ -260,19 +258,20 @@ export function buildValuationDays(
         latest = row;
       }
       if (!latest) continue;
+      presentAssetCount += 1;
       if (latest.date === date) freshAssetCount += 1;
       const converted = toUsd(latest.nativeValue, latest.nativeCurrency, usdToToman);
       if (converted === null) hasUnknownValue = true;
       else valueUsd += converted;
     }
 
-    const allTrackedAssetsFresh = trackedAssetCount > 0 && freshAssetCount === trackedAssetCount;
-    const fullyValued = allTrackedAssetsFresh && !hasUnknownValue;
+    const allPresentAssetsFresh = presentAssetCount > 0 && freshAssetCount === presentAssetCount;
+    const fullyValued = allPresentAssetsFresh && !hasUnknownValue;
 
     let valuationStatus: ValuationStatus;
     if (freshAssetCount === 0) valuationStatus = "none";
     else if (!fullyValued) valuationStatus = "partial";
-    else valuationStatus = HISTORICAL_MEMBERSHIP_PROVEN ? "complete" : "unknown";
+    else valuationStatus = "complete";
 
     return {
       date,
@@ -280,11 +279,12 @@ export function buildValuationDays(
       hasUnknownValue,
       freshAssetCount,
       trackedAssetCount,
-      allTrackedAssetsFresh,
+      presentAssetCount,
+      allTrackedAssetsFresh: presentAssetCount > 0 && freshAssetCount === presentAssetCount,
       valuationStatus,
       isCompleteValuation: valuationStatus === "complete",
       hasSnapshot: freshAssetCount > 0,
-      usdToToman,
+      usdToToman: dated ? dated.rate : null,
       rateDate: dated ? dated.rateDate : null,
       rateMatchesDate: dated ? dated.rateDate === date : false,
     };

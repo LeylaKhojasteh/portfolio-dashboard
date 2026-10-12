@@ -8,6 +8,7 @@ import { BrandWordmark } from "@/components/layout/brand-wordmark";
 import { NavIcon } from "@/components/ui/nav-icon";
 import { useTranslate } from "@/components/layout/locale-provider";
 import { usePortfolio } from "@/components/layout/portfolio-provider";
+import { useAccountIdentity } from "@/lib/use-account-identity";
 
 export const SIDEBAR_WIDTH = {
   expanded: "w-[280px]",
@@ -27,6 +28,7 @@ export function Sidebar({ collapsed, onNavigate, onMouseEnter, onMouseLeave, cla
   const pathname = usePathname();
   const t = useTranslate();
   const { signOut, signOutError } = usePortfolio();
+  const { identity, loading: identityLoading } = useAccountIdentity();
 
   return (
     <aside
@@ -137,10 +139,10 @@ export function Sidebar({ collapsed, onNavigate, onMouseEnter, onMouseLeave, cla
               collapsed ? "w-0 opacity-0" : "w-auto opacity-100",
             )}
           >
-            <p className="truncate text-[12px] leading-tight font-medium text-ink">{t("account.loginTitle")}</p>
-            <p className="mt-0.5 truncate text-[10px] leading-none text-ink-faint">
-              {t("account.loginHint")}
+            <p className="truncate text-[12px] leading-tight font-medium text-ink">
+              {identity?.email ?? (identityLoading ? "…" : t("account.loginTitle"))}
             </p>
+            <p className="mt-0.5 truncate text-[10px] leading-none text-ink-faint">{t("auth.signedInAs")}</p>
           </div>
 
           {!collapsed ? (

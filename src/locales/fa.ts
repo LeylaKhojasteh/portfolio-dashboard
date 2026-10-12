@@ -75,6 +75,20 @@ export const fa: Dictionary = {
     loadError: "بارگذاری پرتفوها ناموفق بود.",
     retry: "تلاش دوباره",
   },
+  settings: {
+    title: "تنظیمات",
+    account: "حساب",
+    email: "ایمیل",
+    userId: "شناسهٔ کاربر",
+    signOut: "خروج",
+    portfolio: "پرتفوی",
+    selected: "پرتفوی انتخاب‌شده",
+    rename: "تغییر نام",
+    save: "ذخیره",
+    saved: "ذخیره شد.",
+    renameError: "تغییر نام پرتفوی ناموفق بود.",
+    noPortfolio: "پرتفویی انتخاب نشده است.",
+  },
   tx: {
     new: "تراکنش جدید",
     edit: "ویرایش تراکنش",
@@ -111,6 +125,35 @@ export const fa: Dictionary = {
     kindInKind: "عینی (واحد)",
     cashAmount: "مبلغ",
     cashCurrency: "ارز نقدی",
+    colId: "شناسه",
+    colAssetId: "شناسهٔ دارایی",
+    colAsset: "دارایی",
+    colTypeRaw: "نوع (ذخیره‌شده)",
+    colQuantity: "تعداد",
+    colPrice: "قیمت هر واحد",
+    colPriceCurrency: "ارز قیمت",
+    colFee: "کارمزد",
+    colFeeCurrency: "ارز کارمزد",
+    colExternal: "خارجی",
+    colQuantityKind: "نوع تعداد",
+    colDate: "تاریخ / زمان",
+    colGroupId: "شناسهٔ گروه",
+    colFromLocation: "از محل",
+    colToLocation: "به محل",
+    colToAssetId: "شناسهٔ دارایی مقصد",
+    colToAsset: "دارایی مقصد",
+    colNotes: "یادداشت",
+    colAmount: "مبلغ (محاسبه‌شده)",
+    yes: "بله",
+    no: "خیر",
+    monetaryAmount: "مبلغ",
+    capitalAmount: "مبلغ سرمایه",
+    unitPrice: "قیمت هر واحد",
+    units: "تعداد واحد",
+    notes: "یادداشت",
+    optional: "اختیاری",
+    details: "جزئیات",
+    currency: "ارز",
   },
   quote: {
     unitPrice: "قیمت لحظه‌ای واحد",
@@ -185,6 +228,7 @@ export const fa: Dictionary = {
     subtitleYear: "ارزش در سال انتخابی",
     value: "ارزش پرتفوی",
     observations: "{count} رکورد · {range}",
+    historicalNote: "ارزش‌گذاری‌های ثبت‌شده · نرخ تاریخی · تا {date}",
     mode: {
       value: "ارزش",
       return: "بازده",
@@ -255,38 +299,5 @@ export const fa: Dictionary = {
     baseline: "شروع بازه",
     benchmark: "شاخص مبنا",
     portfolio: "پرتفوی",
-  },
-  placeholder: {
-    transactions: {
-      title: "تراکنش‌ها",
-      description:
-        "دفتر کامل تراکنش‌ها با امکان فیلتر بر اساس نوع، دارایی، بازه زمانی و ارز در مرحله داده‌ها اضافه می‌شود.",
-    },
-    assets: {
-      title: "دارایی‌ها",
-      description:
-        "صفحه جزئیات هر دارایی با مبنای بهای تمام‌شده، سود و زیان تحقق‌یافته و تاریخچه مقدار، به API پرتفوی متصل خواهد شد.",
-    },
-    analytics: {
-      title: "تحلیل",
-      description:
-        "شاخص‌های ریسک، تحلیل همبستگی، حداکثر افت و مقایسه با شاخص بازار در این بخش قرار می‌گیرند.",
-    },
-    settings: {
-      title: "تنظیمات",
-      description:
-        "ارز پیش‌فرض، منبع نرخ ارز، قواعد اعلان و ترجیحات حساب در این بخش مدیریت می‌شود.",
-    },
-    login: {
-      title: "ورود",
-      description:
-        "احراز هویت خارج از محدوده این مرحله است — این مسیر فقط برای کامل بودن مدل ناوبری وجود دارد.",
-    },
-    stages: {
-      data: "مدل‌سازی داده",
-      api: "سرویس‌های API",
-      views: "نماهای داشبورد",
-      qa: "پرداخت نهایی",
-    },
   },
 };

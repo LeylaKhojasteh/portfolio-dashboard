@@ -3,6 +3,7 @@ import { transactionRepository } from "@/lib/repositories/transaction.repository
 import { holdingsRepository } from "@/lib/repositories/holdings.repository";
 import { toDateOnly } from "@/lib/date";
 import { buildFxSeries, latestRate, rateForDate } from "@/lib/fx";
+import { isUsdtAssetName } from "@/lib/usdt";
 import {
   buildPerformanceValues,
   buildValuationDays,
@@ -75,6 +76,8 @@ export async function calculatePerformance(portfolioId: number): Promise<Perform
     priceCurrency: tx.priceCurrency,
     isExternal: tx.isExternal,
     quantityKind: tx.quantityKind,
+    monetaryAmount: tx.monetaryAmount,
+    isUsdt: isUsdtAssetName(tx.assetName),
   }));
 
   const { flows, unknownFeeCount, unknownRateCount, unknownFlowDates } = computeDailyFlows(

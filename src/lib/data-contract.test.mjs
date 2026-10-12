@@ -117,7 +117,7 @@ test("dates: a transaction date does not create a portfolio valuation", () => {
 // Completeness (no 90% heuristic)
 // ---------------------------------------------------------------------------
 
-test("completeness: 90% of assets fresh is NOT a complete valuation", () => {
+test("completeness: every asset PRESENT at the date must be fresh (later-added asset excluded)", () => {
   const holdings = [
     ...Array.from({ length: 9 }, (_, i) => ({
       assetId: i + 1,
@@ -127,15 +127,22 @@ test("completeness: 90% of assets fresh is NOT a complete valuation", () => {
     })),
     { assetId: 10, date: "2026-10-03", nativeValue: 100, nativeCurrency: "USD" },
   ];
-  const day = buildValuationDays(holdings, FX).find((d) => d.date === "2026-09-02");
+  const days = buildValuationDays(holdings, FX);
+  const day = days.find((d) => d.date === "2026-09-02");
   assert.ok(day);
   assert.equal(day.freshAssetCount, 9);
+  assert.equal(day.presentAssetCount, 9, "asset 10 is not present on 2026-09-02");
   assert.equal(day.trackedAssetCount, 10);
-  assert.equal(day.valuationStatus, "partial");
-  assert.equal(day.isCompleteValuation, false, "9/10 is never complete");
+  assert.equal(day.valuationStatus, "complete");
+  assert.equal(day.isCompleteValuation, true);
+
+  const later = days.find((d) => d.date === "2026-10-03");
+  assert.equal(later?.presentAssetCount, 10);
+  assert.equal(later?.freshAssetCount, 1);
+  assert.equal(later?.isCompleteValuation, false, "present-but-stale assets make it partial");
 });
 
-test("completeness: even all-assets-fresh is unknown (membership is not provable)", () => {
+test("completeness: all present assets fresh is a complete valuation", () => {
   const holdings = Array.from({ length: 10 }, (_, i) => ({
     assetId: i + 1,
     date: "2026-09-02",
@@ -144,8 +151,8 @@ test("completeness: even all-assets-fresh is unknown (membership is not provable
   }));
   const day = buildValuationDays(holdings, FX)[0];
   assert.equal(day.allTrackedAssetsFresh, true);
-  assert.equal(day.valuationStatus, "unknown", "all fresh, but membership is unproven");
-  assert.equal(day.isCompleteValuation, false);
+  assert.equal(day.valuationStatus, "complete");
+  assert.equal(day.isCompleteValuation, true);
 });
 
 test("dates: a later holding does not refresh the other holdings", () => {
@@ -163,18 +170,24 @@ test("dates: a later holding does not refresh the other holdings", () => {
   assert.equal(october.isCompleteValuation, false);
 });
 
-test("dates: holdings on different dates are not a simultaneous snapshot", () => {
+test("dates: each date is valued with only the assets present then", () => {
   const holdings = [
     { assetId: 1, date: "2026-03-10", nativeValue: 150, nativeCurrency: "USD" },
     { assetId: 2, date: "2026-09-02", nativeValue: 100, nativeCurrency: "USD" },
   ];
-  const first = buildValuationDays(holdings, FX).find((day) => day.date === "2026-03-10");
+  const days = buildValuationDays(holdings, FX);
+  const first = days.find((day) => day.date === "2026-03-10");
   assert.ok(first);
-  assert.equal(first.valuationStatus, "partial");
-  assert.equal(first.isCompleteValuation, false);
+  assert.equal(first.presentAssetCount, 1);
+  assert.equal(first.isCompleteValuation, true, "only asset 1 exists then");
+
+  const second = days.find((day) => day.date === "2026-09-02");
+  assert.equal(second?.presentAssetCount, 2);
+  assert.equal(second?.freshAssetCount, 1);
+  assert.equal(second?.isCompleteValuation, false, "asset 1 is stale on 2026-09-02");
 });
 
-test("performance: recorded values are preserved but return is null when completeness is unproven", () => {
+test("performance: a complete recorded valuation enables the investment index", () => {
   const days = buildValuationDays(
     [
       { assetId: 1, date: "2026-08-02", nativeValue: 100, nativeCurrency: "USD" },
@@ -185,16 +198,13 @@ test("performance: recorded values are preserved but return is null when complet
     FX,
   );
   const points = buildPerformanceValues(days, []);
-  assert.equal(points.length, 2, "valid recorded values are still charted");
+  assert.equal(points.length, 2);
   assert.equal(points[0].portfolioValue, 200);
   assert.equal(points[1].portfolioValue, 240);
-  assert.equal(points[1].performanceValue, null, "no fabricated investment index");
+  assert.ok(points[1].performanceValue !== null, "complete valuations produce an index");
 
   const summary = summarizePerformance(points);
-  assert.equal(summary.periodReturnPct, null);
-  assert.ok(summary.reasons.periodReturn);
-  assert.equal(summary.monthlyGrowthPct, null);
-  assert.ok(summary.reasons.monthlyGrowth);
+  assert.ok(Math.abs((summary.periodReturnPct ?? 0) - 20) < 1e-9, "240/200-1 = 20%");
 });
 
 // ---------------------------------------------------------------------------

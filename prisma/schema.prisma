@@ -76,6 +76,9 @@ model transactions {
   /// NEW external DEPOSIT/WITHDRAW: "cash" (quantity is a money amount in
   /// price_currency) or "in-kind" (quantity is asset units). Null otherwise.
   quantity_kind                           String?   @db.VarChar(10)
+  /// Owner-confirmed monetary principal, stored separately from the (possibly
+  /// rounded) quantity so the entered amount is never lost. Null when unknown.
+  monetary_amount                         Decimal?  @db.Decimal(20, 8)
   assets_transactions_to_asset_idToassets assets?   @relation("transactions_to_asset_idToassets", fields: [to_asset_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_transactions_to_asset")
   assets_transactions_asset_idToassets    assets    @relation("transactions_asset_idToassets", fields: [asset_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 }

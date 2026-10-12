@@ -1,33 +1,65 @@
 import { prisma } from "@/lib/prisma";
 import { conflict, notFoundError } from "@/lib/api/errors";
-import { parseTransactionInput, type NormalizedTransaction } from "@/lib/transaction-contract";
+import {
+  isExternalType,
+  isTradeType,
+  parseNewTransactionInput,
+  type ParsedTransaction,
+} from "@/lib/transaction-contract";
 
-/** Maps the validated contract to transaction columns. */
-function toWriteData(input: NormalizedTransaction) {
+/**
+ * Maps the parsed contract to transaction columns. The execution/monetary
+ * currency is the one the user selected (persisted), and `quantity_kind` records
+ * whether `quantity` stores a monetary amount ("cash") or asset units
+ * ("in-kind") so the meaning is never re-derived later.
+ */
+function buildWriteData(input: ParsedTransaction) {
+  let quantity: string | null = null;
+  let pricePerUnit: string | null = null;
+  let quantityKind: string | null = null;
+
+  if (isTradeType(input.type)) {
+    quantity = input.units;
+    pricePerUnit = input.unitPrice;
+    quantityKind = "in-kind";
+  } else if (isExternalType(input.type)) {
+    if (input.unitPrice !== null && input.units !== null) {
+      quantity = input.units; // in-kind: units derived from amount / price
+      pricePerUnit = input.unitPrice;
+      quantityKind = "in-kind";
+    } else {
+      quantity = input.monetaryAmount; // cash: amount in the selected currency
+      quantityKind = "cash";
+    }
+  } else {
+    quantity = input.units; // TRANSFER: asset units
+    quantityKind = "in-kind";
+  }
+
   return {
     asset_id: input.assetId,
     transaction_type: input.type,
-    quantity: input.quantity,
-    price_per_unit: input.pricePerUnit,
-    price_currency: input.priceCurrency,
+    quantity,
+    price_per_unit: pricePerUnit,
+    price_currency: input.currency,
+    // Fees are USD per the owner; blank fee stays null (unknown), 0 is explicit.
     fee: input.fee,
-    fee_currency: input.feeCurrency,
-    is_external: input.isExternal,
-    quantity_kind: input.quantityKind,
+    fee_currency: input.fee !== null ? "USD" : null,
+    is_external: isExternalType(input.type),
+    quantity_kind: quantityKind,
+    // Preserve the entered monetary principal exactly (never the rounded units).
+    monetary_amount: isTradeType(input.type) || isExternalType(input.type) ? input.monetaryAmount : null,
     transaction_date: input.transactionDate,
+    notes: input.notes,
     from_location: input.fromLocation,
     to_location: input.toLocation,
     to_asset_id: input.toAssetId,
   };
 }
 
-/**
- * Transaction mutations. Every referenced asset (source and destination) is
- * proven to belong to the portfolio inside the same atomic transaction, so a
- * foreign assetId can never be written. Each call is a single atomic unit.
- */
+/** Creates one transaction; asset ownership is resolved server-side. */
 export async function createTransaction(portfolioId: number, raw: unknown): Promise<{ id: number }> {
-  const input = parseTransactionInput(raw);
+  const input = parseNewTransactionInput(raw);
   return prisma.$transaction(async (tx) => {
     const asset = await tx.assets.findFirst({
       where: { id: input.assetId, portfolio_id: portfolioId },
@@ -43,7 +75,7 @@ export async function createTransaction(portfolioId: number, raw: unknown): Prom
       if (!destination) throw notFoundError("Destination asset not found in this portfolio");
     }
 
-    const created = await tx.transactions.create({ data: toWriteData(input), select: { id: true } });
+    const created = await tx.transactions.create({ data: buildWriteData(input), select: { id: true } });
     return { id: created.id };
   });
 }
@@ -53,7 +85,7 @@ export async function updateTransaction(
   transactionId: number,
   raw: unknown,
 ): Promise<{ id: number }> {
-  const input = parseTransactionInput(raw);
+  const input = parseNewTransactionInput(raw);
   return prisma.$transaction(async (tx) => {
     const existing = await tx.transactions.findFirst({
       where: { id: transactionId, assets_transactions_asset_idToassets: { portfolio_id: portfolioId } },
@@ -80,7 +112,7 @@ export async function updateTransaction(
       if (!destination) throw notFoundError("Destination asset not found in this portfolio");
     }
 
-    await tx.transactions.update({ where: { id: transactionId }, data: toWriteData(input) });
+    await tx.transactions.update({ where: { id: transactionId }, data: buildWriteData(input) });
     return { id: transactionId };
   });
 }

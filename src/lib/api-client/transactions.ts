@@ -15,7 +15,20 @@ export interface TransactionApiDto {
   /** Currency of `value`; null means unknown, so it must not be shown as USD. */
   valueCurrency: "USD" | "TOMAN" | null;
   date: string;
-  // Raw fields for editing (decimal strings preserve precision).
+  /** Full stored timestamp (ISO), or null. */
+  transactionDate: string | null;
+  /** Raw stored transaction_type (may differ from the normalized `type`). */
+  transactionType: string;
+  groupId: number | null;
+  notes: string | null;
+  toAssetName: string | null;
+  /** The asset's native_currency (currency of amount/price). */
+  assetCurrency: string | null;
+  /** User-facing monetary amount: cash amount, or units×price, else null. */
+  monetaryAmount: string | null;
+  /** Asset units (stored for in-kind rows, derived for cash rows), else null. */
+  units: string | null;
+  // Raw stored fields for editing (decimal strings preserve precision).
   quantity: string | null;
   pricePerUnit: string | null;
   priceCurrency: string | null;
@@ -31,19 +44,21 @@ export interface TransactionApiDto {
 export interface TransactionInput {
   type: "BUY" | "SELL" | "TRANSFER" | "DEPOSIT" | "WITHDRAW";
   assetId: number;
-  quantity: string;
-  pricePerUnit?: string;
-  priceCurrency?: "USD" | "TOMAN";
-  fee?: string;
-  feeCurrency?: "USD" | "TOMAN";
   date: string;
+  /** Money in the selected currency (BUY/SELL/DEPOSIT/WITHDRAW). */
+  monetaryAmount?: string;
+  /** Execution unit price in the selected currency (BUY/SELL required; DEPOSIT/WITHDRAW optional). */
+  unitPrice?: string;
+  /** Execution/monetary currency (USD or TOMAN); required except for TRANSFER. */
+  currency?: "USD" | "TOMAN";
+  /** Asset units (TRANSFER only). */
+  units?: string;
+  /** Optional fee in USD; blank = unknown. */
+  fee?: string;
+  notes?: string;
   fromLocation?: string;
   toLocation?: string;
   toAssetId?: number | null;
-  /** External DEPOSIT/WITHDRAW only. */
-  quantityKind?: "cash" | "in-kind";
-  /** Required when quantityKind is "cash". */
-  cashCurrency?: "USD" | "TOMAN";
 }
 
 async function readData<T>(res: Response): Promise<T> {

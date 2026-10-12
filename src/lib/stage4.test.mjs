@@ -164,23 +164,24 @@ const at = (d) => new Date(`${d}T00:00:00Z`);
 
 test("flows: a NEW internal BUY is not an external contribution", () => {
   const { flows, unknownFlowDates } = computeDailyFlows(
-    [{ transactionType: "BUY", quantity: 1, pricePerUnit: 10, fee: 0, transactionDate: at("2026-10-05"), groupId: null, nativeCurrency: "USD", priceCurrency: "USD", isExternal: false }],
+    [{ transactionType: "BUY", quantity: 1, pricePerUnit: 10, fee: 0, transactionDate: at("2026-10-05"), groupId: null, nativeCurrency: "USD", priceCurrency: "USD", isExternal: false, quantityKind: "in-kind" }],
     () => 219000,
   );
   assert.deepEqual(flows, []);
   assert.deepEqual(unknownFlowDates, []);
 });
 
-test("flows: a NEW in-kind DEPOSIT is monetarily unknown, not zero", () => {
+test("flows: a NEW in-kind DEPOSIT is a known inflow (quantity × price)", () => {
   const { flows, unknownFlowDates } = computeDailyFlows(
-    [{ transactionType: "DEPOSIT", quantity: 2, pricePerUnit: null, fee: 0, transactionDate: at("2026-10-06"), groupId: null, nativeCurrency: "USD", priceCurrency: null, isExternal: true, quantityKind: "in-kind" }],
+    [{ transactionType: "DEPOSIT", quantity: 5, pricePerUnit: 200, fee: 0, transactionDate: at("2026-10-06"), groupId: null, nativeCurrency: "USD", priceCurrency: "USD", isExternal: true, quantityKind: "in-kind" }],
     () => 219000,
   );
-  assert.deepEqual(flows, []);
-  assert.deepEqual(unknownFlowDates, ["2026-10-06"]);
+  assert.equal(flows.length, 1);
+  assert.equal(flows[0].flowUsd, 1000);
+  assert.deepEqual(unknownFlowDates, []);
 });
 
-test("flows: a NEW cash DEPOSIT is a known inflow without any unit price", () => {
+test("flows: a NEW cash DEPOSIT is a known inflow without a unit price", () => {
   const { flows, unknownFlowDates } = computeDailyFlows(
     [{ transactionType: "DEPOSIT", quantity: 1500, pricePerUnit: null, fee: 0, transactionDate: at("2026-10-07"), groupId: null, nativeCurrency: "USD", priceCurrency: "TOMAN", isExternal: true, quantityKind: "cash" }],
     () => 219000,
@@ -199,7 +200,16 @@ test("flows: a NEW cash WITHDRAW is a known outflow", () => {
   assert.equal(flows[0].flowUsd, -200);
 });
 
-test("flows: a NEW cash DEPOSIT with no cash currency stays unknown", () => {
+test("flows: a cash WITHDRAW — money quantity, negative external principal", () => {
+  const { flows } = computeDailyFlows(
+    [{ transactionType: "WITHDRAW", quantity: 4_000_000, pricePerUnit: 20_000_000, fee: 0, transactionDate: at("2026-08-20"), groupId: null, nativeCurrency: "TOMAN", priceCurrency: "TOMAN", isExternal: true, quantityKind: "cash" }],
+    () => 190_000,
+  );
+  assert.equal(flows.length, 1);
+  assert.ok(Math.abs(flows[0].flowUsd - -4_000_000 / 190_000) < 1e-9, "amount is money, not quantity×price");
+});
+
+test("flows: an external row with no amount currency stays unknown", () => {
   const { flows, unknownFlowDates } = computeDailyFlows(
     [{ transactionType: "DEPOSIT", quantity: 200, pricePerUnit: null, fee: 0, transactionDate: at("2026-10-09"), groupId: null, nativeCurrency: "USD", priceCurrency: null, isExternal: true, quantityKind: "cash" }],
     () => 219000,
@@ -215,4 +225,39 @@ test("flows: a LEGACY deposit keeps its previous reading", () => {
   );
   assert.equal(flows.length, 1);
   assert.equal(flows[0].flowUsd, 30);
+});
+
+test("flows: an external USDT deposit is +units USD under USDT parity", () => {
+  const { flows } = computeDailyFlows(
+    [{ transactionType: "DEPOSIT", quantity: 30, pricePerUnit: null, fee: 0, transactionDate: at("2026-08-30"), groupId: null, nativeCurrency: "USD", priceCurrency: "USD", isExternal: true, quantityKind: "in-kind", isUsdt: true }],
+    () => 190_000,
+  );
+  assert.equal(flows.length, 1);
+  assert.equal(flows[0].flowUsd, 30);
+});
+
+test("flows: a cash withdrawal in TOMAN is negative external principal (historical FX)", () => {
+  const { flows } = computeDailyFlows(
+    [{ transactionType: "WITHDRAW", quantity: 2_500_000, pricePerUnit: null, fee: 0, transactionDate: at("2026-09-21"), groupId: null, nativeCurrency: "TOMAN", priceCurrency: "TOMAN", isExternal: true, quantityKind: "cash" }],
+    () => 190_000,
+  );
+  assert.equal(flows.length, 1);
+  assert.ok(Math.abs(flows[0].flowUsd - -2_500_000 / 190_000) < 1e-9);
+});
+
+test("flows: internal USDT sale is not an external contribution", () => {
+  const { flows } = computeDailyFlows(
+    [{ transactionType: "SELL", quantity: 100, pricePerUnit: null, fee: 0, transactionDate: at("2026-08-22"), groupId: 1, nativeCurrency: "USD", priceCurrency: "USD", isExternal: false, quantityKind: "in-kind", isUsdt: true }],
+    () => 190_000,
+  );
+  assert.deepEqual(flows, []);
+});
+
+test("flows: a non-USDT USD asset with no price stays unknown, not parity", () => {
+  const { flows, unknownFlowDates } = computeDailyFlows(
+    [{ transactionType: "DEPOSIT", quantity: 100, pricePerUnit: null, fee: 0, transactionDate: at("2026-10-10"), groupId: null, nativeCurrency: "USD", priceCurrency: "USD", isExternal: true, quantityKind: "in-kind", isUsdt: false }],
+    () => 190_000,
+  );
+  assert.deepEqual(flows, []);
+  assert.deepEqual(unknownFlowDates, ["2026-10-10"]);
 });

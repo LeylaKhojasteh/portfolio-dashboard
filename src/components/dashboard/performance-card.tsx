@@ -198,6 +198,12 @@ export function PerformanceCard() {
         }
       />
 
+      {data?.valuationDate ? (
+        <p className="px-3 pb-1 text-[10px] text-ink-faint">
+          {t("performance.historicalNote", { date: data.valuationDate })}
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-1">
         <div className="flex items-center gap-3 text-[10.5px] text-ink-muted">
           <span className="flex items-center gap-1.5">

@@ -18,9 +18,13 @@ export interface TransactionDto {
   toAssetId: number | null;
   /** DB native_currency of the leg's asset (USD/TOMAN), for flow conversion. */
   nativeCurrency: string;
+  /** Raw asset name, used to identify an explicit USDT instrument. */
+  assetName: string;
   /** Stage 3 explicit fields; null on legacy rows (unknown). */
   priceCurrency: string | null;
   feeCurrency: string | null;
   isExternal: boolean | null;
   quantityKind: string | null;
+  /** Owner-confirmed monetary principal, stored separately from quantity. */
+  monetaryAmount: number | null;
 }

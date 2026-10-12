@@ -14,17 +14,29 @@ import { ApiClientError } from "@/lib/api-client/error";
 interface AssetOption {
   id: number;
   displayName: string;
+  nativeCurrency: string;
 }
 
 type TxType = TransactionInput["type"];
+type CurrencyCode = "USD" | "TOMAN";
 const TYPES: TxType[] = ["BUY", "SELL", "DEPOSIT", "WITHDRAW", "TRANSFER"];
-const CURRENCIES: Array<"USD" | "TOMAN"> = ["USD", "TOMAN"];
+const CURRENCIES: CurrencyCode[] = ["USD", "TOMAN"];
 
 const fieldClass =
   "w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-accent-line disabled:opacity-60";
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+/** Display-only preview of units = amount / unitPrice (server is authoritative). */
+function previewUnits(amount: string, price: string): string {
+  const a = Number(amount);
+  const p = Number(price);
+  if (!Number.isFinite(a) || !Number.isFinite(p) || a <= 0 || p <= 0) return "";
+  const units = a / p;
+  if (!Number.isFinite(units) || units <= 0) return "";
+  return units.toFixed(8).replace(/\.?0+$/, "");
 }
 
 /** Modal for creating or editing one transaction. Type drives visible fields. */
@@ -42,32 +54,34 @@ export function TransactionForm({
   onSaved: (message: string) => void;
 }) {
   const t = useTranslate();
-  const [type, setType] = useState<TxType>((initial?.type as TxType) ?? "BUY");
+  const [type, setType] = useState<TxType>((initial?.transactionType as TxType) ?? "BUY");
   const [assetId, setAssetId] = useState<number>(initial?.assetId ?? assets[0]?.id ?? 0);
-  const [quantity, setQuantity] = useState(initial?.quantity ?? "");
-  const [pricePerUnit, setPricePerUnit] = useState(initial?.pricePerUnit ?? "");
-  const [priceCurrency, setPriceCurrency] = useState<"USD" | "TOMAN">(
-    (initial?.priceCurrency as "USD" | "TOMAN") ?? "USD",
+  const [currency, setCurrency] = useState<CurrencyCode>(
+    (initial?.priceCurrency as CurrencyCode) ?? ((assets[0]?.nativeCurrency as CurrencyCode) || "USD"),
   );
+  const [monetaryAmount, setMonetaryAmount] = useState(initial?.monetaryAmount ?? "");
+  const [unitPrice, setUnitPrice] = useState(initial?.pricePerUnit ?? "");
+  const [units, setUnits] = useState(initial?.quantity ?? "");
   const [fee, setFee] = useState(initial?.fee ?? "");
-  const [feeCurrency, setFeeCurrency] = useState<"USD" | "TOMAN">(
-    (initial?.feeCurrency as "USD" | "TOMAN") ?? "USD",
-  );
+  const [notes, setNotes] = useState(initial?.notes ?? "");
   const [date, setDate] = useState(initial?.date ?? todayIso());
   const [fromLocation, setFromLocation] = useState(initial?.fromLocation ?? "");
   const [toLocation, setToLocation] = useState(initial?.toLocation ?? "");
-  const [quantityKind, setQuantityKind] = useState<"cash" | "in-kind">(
-    (initial?.quantityKind as "cash" | "in-kind") ?? "cash",
-  );
-  const [cashCurrency, setCashCurrency] = useState<"USD" | "TOMAN">(
-    (initial?.priceCurrency as "USD" | "TOMAN") ?? "USD",
-  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const isTrade = type === "BUY" || type === "SELL";
-  const isTransfer = type === "TRANSFER";
   const isExternal = type === "DEPOSIT" || type === "WITHDRAW";
+  const isTransfer = type === "TRANSFER";
+  const derivedUnits = !isTransfer && unitPrice.trim() ? previewUnits(monetaryAmount, unitPrice) : "";
+
+  function changeAsset(id: number) {
+    setAssetId(id);
+    if (!initial) {
+      const native = assets.find((item) => item.id === id)?.nativeCurrency as CurrencyCode | undefined;
+      if (native) setCurrency(native);
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -78,12 +92,16 @@ export function TransactionForm({
     const payload: TransactionInput = {
       type,
       assetId,
-      quantity,
       date,
-      ...(isTrade ? { pricePerUnit, priceCurrency } : {}),
-      ...(isExternal ? { quantityKind, ...(quantityKind === "cash" ? { cashCurrency } : {}) } : {}),
-      ...(fee.trim() && fee.trim() !== "0" ? { fee, feeCurrency } : {}),
-      ...(isTransfer ? { fromLocation, toLocation } : {}),
+      ...(isTransfer
+        ? { units, fromLocation, toLocation }
+        : {
+            monetaryAmount,
+            currency,
+            ...(isTrade || unitPrice.trim() ? { unitPrice } : {}),
+          }),
+      ...(fee.trim() ? { fee } : {}),
+      ...(notes.trim() ? { notes } : {}),
     };
 
     try {
@@ -127,89 +145,30 @@ export function TransactionForm({
 
           <label className="flex flex-col gap-1">
             <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.asset")}</span>
-            <select
-              className={fieldClass}
-              value={assetId}
-              onChange={(e) => setAssetId(Number(e.target.value))}
-              disabled={busy}
-            >
-              {assets.map((asset) => (
-                <option key={asset.id} value={asset.id}>
-                  {asset.displayName}
+            <select className={fieldClass} value={assetId} onChange={(e) => changeAsset(Number(e.target.value))} disabled={busy}>
+              {assets.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.displayName}
                 </option>
               ))}
             </select>
           </label>
 
-          {isExternal ? (
-            <div className="flex gap-2">
-              <label className="flex flex-1 flex-col gap-1">
-                <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.kind")}</span>
-                <select className={fieldClass} value={quantityKind} onChange={(e) => setQuantityKind(e.target.value as "cash" | "in-kind")} disabled={busy}>
-                  <option value="cash">{t("tx.kindCash")}</option>
-                  <option value="in-kind">{t("tx.kindInKind")}</option>
-                </select>
-              </label>
-              {quantityKind === "cash" ? (
-                <label className="flex flex-1 flex-col gap-1">
-                  <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.cashCurrency")}</span>
-                  <select className={fieldClass} value={cashCurrency} onChange={(e) => setCashCurrency(e.target.value as "USD" | "TOMAN")} disabled={busy}>
-                    {CURRENCIES.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-            </div>
-          ) : null}
-
-          <label className="flex flex-col gap-1">
-            <span className="text-[10.5px] font-medium text-ink-muted">
-              {isExternal && quantityKind === "cash" ? t("tx.cashAmount") : t("tx.quantity")}
-            </span>
-            <input
-              className={fieldClass}
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-              inputMode="decimal"
-              placeholder="0.00"
-              disabled={busy}
-              required
-            />
-            {isExternal && quantityKind === "cash" ? null : (
-              <span className="text-[9.5px] text-ink-faint">{t("tx.unitsHint")}</span>
-            )}
-          </label>
-
-          {isTrade ? (
-            <>
-              <label className="flex flex-col gap-1">
-                <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.pricePerUnit")}</span>
-                <input
-                  className={fieldClass}
-                  value={pricePerUnit}
-                  onChange={(e) => setPricePerUnit(e.target.value)}
-                  inputMode="decimal"
-                  placeholder="0.00"
-                  disabled={busy}
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.priceCurrency")}</span>
-                <select className={fieldClass} value={priceCurrency} onChange={(e) => setPriceCurrency(e.target.value as "USD" | "TOMAN")} disabled={busy}>
-                  {CURRENCIES.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
-          ) : null}
-
           {isTransfer ? (
             <>
               <p className="text-[10.5px] text-ink-muted">{t("tx.transferNote")}</p>
+              <label className="flex flex-col gap-1">
+                <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.units")}</span>
+                <input
+                  className={fieldClass}
+                  value={units}
+                  onChange={(e) => setUnits(e.target.value)}
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  disabled={busy}
+                  required
+                />
+              </label>
               <label className="flex flex-col gap-1">
                 <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.fromLocation")}</span>
                 <input className={fieldClass} value={fromLocation} onChange={(e) => setFromLocation(e.target.value)} disabled={busy} />
@@ -219,31 +178,74 @@ export function TransactionForm({
                 <input className={fieldClass} value={toLocation} onChange={(e) => setToLocation(e.target.value)} disabled={busy} />
               </label>
             </>
-          ) : null}
+          ) : (
+            <>
+              <label className="flex flex-col gap-1">
+                <span className="text-[10.5px] font-medium text-ink-muted">
+                  {isExternal ? t("tx.capitalAmount") : t("tx.monetaryAmount")}
+                </span>
+                <input
+                  className={fieldClass}
+                  value={monetaryAmount}
+                  onChange={(e) => setMonetaryAmount(e.target.value)}
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  disabled={busy}
+                  required
+                />
+              </label>
 
-          <div className="flex gap-2">
-            <label className="flex flex-1 flex-col gap-1">
-              <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.fee")}</span>
-              <input
-                className={fieldClass}
-                value={fee}
-                onChange={(e) => setFee(e.target.value)}
-                inputMode="decimal"
-                placeholder="0"
-                disabled={busy}
-              />
-            </label>
-            <label className="flex flex-1 flex-col gap-1">
-              <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.feeCurrency")}</span>
-              <select className={fieldClass} value={feeCurrency} onChange={(e) => setFeeCurrency(e.target.value as "USD" | "TOMAN")} disabled={busy}>
-                {CURRENCIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+              <div className="flex gap-2">
+                <label className="flex flex-1 flex-col gap-1">
+                  <span className="text-[10.5px] font-medium text-ink-muted">
+                    {t("tx.unitPrice")}{isExternal ? ` — ${t("tx.optional")}` : ""}
+                  </span>
+                  <input
+                    className={fieldClass}
+                    value={unitPrice}
+                    onChange={(e) => setUnitPrice(e.target.value)}
+                    inputMode="decimal"
+                    placeholder="0.00"
+                    disabled={busy}
+                    required={isTrade}
+                  />
+                </label>
+                <label className="flex w-24 flex-col gap-1">
+                  <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.currency")}</span>
+                  <select className={fieldClass} value={currency} onChange={(e) => setCurrency(e.target.value as CurrencyCode)} disabled={busy}>
+                    {CURRENCIES.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              {derivedUnits ? (
+                <p className="text-[10.5px] text-ink-muted">
+                  {t("tx.units")}: <span className="numeric text-ink">{derivedUnits}</span>
+                </p>
+              ) : null}
+            </>
+          )}
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.fee")} (USD)</span>
+            <input
+              className={fieldClass}
+              value={fee}
+              onChange={(e) => setFee(e.target.value)}
+              inputMode="decimal"
+              placeholder="0"
+              disabled={busy}
+            />
+          </label>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.notes")}</span>
+            <input className={fieldClass} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={busy} />
+          </label>
 
           <label className="flex flex-col gap-1">
             <span className="text-[10.5px] font-medium text-ink-muted">{t("tx.date")}</span>

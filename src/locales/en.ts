@@ -77,6 +77,20 @@ export const en = {
     loadError: "Could not load your portfolios.",
     retry: "Try again",
   },
+  settings: {
+    title: "Settings",
+    account: "Account",
+    email: "Email",
+    userId: "User ID",
+    signOut: "Sign out",
+    portfolio: "Portfolio",
+    selected: "Selected portfolio",
+    rename: "Rename",
+    save: "Save",
+    saved: "Saved.",
+    renameError: "Could not rename the portfolio.",
+    noPortfolio: "No portfolio selected.",
+  },
   tx: {
     new: "New transaction",
     edit: "Edit transaction",
@@ -113,6 +127,35 @@ export const en = {
     kindInKind: "In-kind (units)",
     cashAmount: "Amount",
     cashCurrency: "Cash currency",
+    colId: "ID",
+    colAssetId: "Asset ID",
+    colAsset: "Asset",
+    colTypeRaw: "Type (stored)",
+    colQuantity: "Quantity",
+    colPrice: "Price / unit",
+    colPriceCurrency: "Price currency",
+    colFee: "Fee",
+    colFeeCurrency: "Fee currency",
+    colExternal: "External",
+    colQuantityKind: "Quantity kind",
+    colDate: "Date / time",
+    colGroupId: "Group ID",
+    colFromLocation: "From location",
+    colToLocation: "To location",
+    colToAssetId: "To asset ID",
+    colToAsset: "To asset",
+    colNotes: "Notes",
+    colAmount: "Amount (derived)",
+    yes: "Yes",
+    no: "No",
+    monetaryAmount: "Amount",
+    capitalAmount: "Capital amount",
+    unitPrice: "Unit price",
+    units: "Units",
+    notes: "Notes",
+    optional: "optional",
+    details: "Details",
+    currency: "Currency",
   },
   quote: {
     unitPrice: "Live unit price",
@@ -187,6 +230,7 @@ export const en = {
     subtitleYear: "Value over the selected year",
     value: "Portfolio Value",
     observations: "{count} observations · {range}",
+    historicalNote: "Recorded valuations · historical FX · as of {date}",
     mode: {
       value: "Value",
       return: "Return",
@@ -257,38 +301,5 @@ export const en = {
     baseline: "range start",
     benchmark: "Benchmark",
     portfolio: "Portfolio",
-  },
-  placeholder: {
-    transactions: {
-      title: "Transactions",
-      description:
-        "The full ledger with filtering by type, asset, date range and currency lands here in the data phase.",
-    },
-    assets: {
-      title: "Assets",
-      description:
-        "Per-asset detail pages with cost basis, realised P/L and quantity history will be wired to the portfolio API.",
-    },
-    analytics: {
-      title: "Analytics",
-      description:
-        "Risk metrics, correlation analysis, drawdowns and benchmarking against a market index will live here.",
-    },
-    settings: {
-      title: "Settings",
-      description:
-        "Preferred currency, exchange rate source, notification rules and account preferences will be managed here.",
-    },
-    login: {
-      title: "Sign in",
-      description:
-        "Authentication is out of scope for this prototype phase — the route exists so the navigation model is complete.",
-    },
-    stages: {
-      data: "Data modelling",
-      api: "API endpoints",
-      views: "Dashboard views",
-      qa: "Polish & QA",
-    },
   },
 };

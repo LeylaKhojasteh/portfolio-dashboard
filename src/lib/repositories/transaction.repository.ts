@@ -20,6 +20,7 @@ function mapTransaction(
     fee_currency: string | null;
     is_external: boolean | null;
     quantity_kind: string | null;
+    monetary_amount: unknown;
     assets_transactions_asset_idToassets: { name: string; location: string; native_currency: string } | null;
   },
   language: Language,
@@ -42,10 +43,12 @@ function mapTransaction(
     toLocation: tx.to_location,
     toAssetId: tx.to_asset_id,
     nativeCurrency: tx.assets_transactions_asset_idToassets?.native_currency ?? "USD",
+    assetName: tx.assets_transactions_asset_idToassets?.name ?? `Asset #${tx.asset_id}`,
     priceCurrency: tx.price_currency,
     feeCurrency: tx.fee_currency,
     isExternal: tx.is_external,
     quantityKind: tx.quantity_kind,
+    monetaryAmount: tx.monetary_amount != null ? Number(tx.monetary_amount) : null,
   };
 }
 
@@ -71,7 +74,8 @@ export const transactionRepository = {
         fee_currency: true,
         is_external: true,
         quantity_kind: true,
-                        assets_transactions_asset_idToassets: {
+        monetary_amount: true,
+                                assets_transactions_asset_idToassets: {
           select: { name: true, location: true, native_currency: true },
         },
       },
@@ -106,7 +110,8 @@ export const transactionRepository = {
         fee_currency: true,
         is_external: true,
         quantity_kind: true,
-                        assets_transactions_asset_idToassets: {
+        monetary_amount: true,
+                                assets_transactions_asset_idToassets: {
           select: { name: true, location: true, native_currency: true },
         },
       },
@@ -141,7 +146,8 @@ export const transactionRepository = {
         fee_currency: true,
         is_external: true,
         quantity_kind: true,
-                        assets_transactions_asset_idToassets: {
+        monetary_amount: true,
+                                assets_transactions_asset_idToassets: {
           select: { name: true, location: true, native_currency: true },
         },
       },

@@ -4,6 +4,7 @@ import { withPortfolio } from "@/lib/api/guard";
 import { ASSET_PALETTE, toPaletteKey } from "@/lib/chart-theme";
 import { translateLocation, type Language } from "@/lib/i18n/locations";
 import { normalizeCurrency } from "@/lib/valuation";
+import { isUsdtAssetName } from "@/lib/usdt";
 import { computeTransactionValue } from "@/lib/transaction-value";
 
 interface AllocationSlice {
@@ -60,6 +61,8 @@ export async function GET(request: Request) {
           feeCurrency: normalizeCurrency(tx.feeCurrency),
           isExternal: tx.isExternal,
           quantityKind: tx.quantityKind,
+          monetaryAmount: tx.monetaryAmount,
+          isUsdt: isUsdtAssetName(tx.assetName),
         });
         return {
           id: tx.id,

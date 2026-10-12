@@ -1,4 +1,5 @@
 import type { Currency } from "@/types";
+import { USDT_USD_PARITY } from "./usdt.ts";
 
 /**
  * Pure transaction-value contract.
@@ -29,8 +30,12 @@ export interface TransactionLeg {
   feeCurrency?: Currency | null;
   /** Explicit boundary flag (NEW rows only); undefined/null for legacy. */
   isExternal?: boolean | null;
-  /** "cash" or "in-kind" for NEW external rows; null otherwise. */
+  /** "cash" or "in-kind" for NEW/confirmed rows; null otherwise. */
   quantityKind?: string | null;
+  /** Owner-confirmed monetary principal, stored separately from quantity. */
+  monetaryAmount?: number | null;
+  /** True only for an explicitly identified USDT instrument. */
+  isUsdt?: boolean;
 }
 
 export interface TransactionValue {
@@ -40,6 +45,8 @@ export interface TransactionValue {
   value: number | null;
   /** Currency of `value`; null means unknown and must not be shown as USD. */
   valueCurrency: Currency | null;
+  /** Asset units (stored for in-kind rows, derived for cash rows), else null. */
+  units: number | null;
   /** Fee passthrough: 0 = known zero, null = unknown. */
   fee: number | null;
   /** Fee currency; null when unknown/not recorded. */
@@ -61,13 +68,16 @@ export function computeTransactionValue(leg: TransactionLeg): TransactionValue {
   const amount = leg.quantity !== null && Number.isFinite(leg.quantity) ? leg.quantity : null;
   const fee = leg.fee !== null && Number.isFinite(leg.fee) ? leg.fee : null;
   const isExternal = leg.isExternal ?? null;
-  // NEW rows set is_external explicitly; legacy rows leave it null.
+  // NEW/confirmed rows set is_external explicitly; legacy rows leave it null.
   const explicit = isExternal !== null;
+  const quantityKind = leg.quantityKind ?? null;
+  const price = leg.pricePerUnit !== null && Number.isFinite(leg.pricePerUnit) ? leg.pricePerUnit : null;
 
   const base: TransactionValue = {
     amount,
     value: null,
     valueCurrency: null,
+    units: null,
     fee,
     feeCurrency: (leg.feeCurrency as Currency | null) ?? null,
     isExternal,
@@ -75,28 +85,43 @@ export function computeTransactionValue(leg: TransactionLeg): TransactionValue {
   };
 
   if (explicit) {
-    // Cash DEPOSIT/WITHDRAW: quantity is the money amount in price_currency.
-    if (
-      (kind === "DEPOSIT" || kind === "WITHDRAW") &&
-      leg.quantityKind === "cash" &&
-      amount !== null &&
-      leg.priceCurrency
-    ) {
-      return { ...base, value: amount, valueCurrency: leg.priceCurrency };
+    if (kind !== "DEPOSIT" && kind !== "WITHDRAW" && kind !== "BUY" && kind !== "SELL") {
+      return base; // TRANSFER carries no monetary value
     }
-    // Priced trade: notional = quantity × unit price in the explicit currency.
-    if ((kind === "BUY" || kind === "SELL") && amount !== null && leg.pricePerUnit !== null) {
-      return { ...base, value: amount * leg.pricePerUnit, valueCurrency: leg.priceCurrency ?? null };
+    const principal =
+      leg.monetaryAmount !== null && leg.monetaryAmount !== undefined && Number.isFinite(leg.monetaryAmount)
+        ? leg.monetaryAmount
+        : null;
+    const currency = leg.priceCurrency ?? null;
+
+    if (quantityKind === "cash") {
+      // quantity (or the stored principal) is a monetary amount.
+      const money = principal ?? amount;
+      if (money === null) return base;
+      return {
+        ...base,
+        value: money,
+        valueCurrency: currency,
+        units: price !== null && price > 0 ? money / price : null,
+      };
     }
-    // In-kind external and TRANSFER carry no monetary value here.
-    return base;
+    if (quantityKind === "in-kind") {
+      if (amount === null) return base;
+      // Stored principal wins (preserves the entered amount over rounded units).
+      if (principal !== null) return { ...base, value: principal, valueCurrency: currency, units: amount };
+      if (price !== null && currency) return { ...base, value: amount * price, valueCurrency: currency, units: amount };
+      // USDT parity policy applies ONLY to explicit USDT instruments.
+      if (leg.isUsdt) {
+        return { ...base, value: amount * USDT_USD_PARITY, valueCurrency: currency ?? "USD", units: amount };
+      }
+      return { ...base, units: amount }; // units known, monetary value unknown
+    }
+    return base; // interpretation unknown — never fabricated
   }
 
-  // Legacy rows. DEPOSIT/WITHDRAW recorded a cash amount in the asset's native
-  // currency; BUY/SELL and TRANSFER notional currency is unknown.
+  // Legacy rows that have not been confirmed: previous reading only.
   if (kind === "DEPOSIT" || kind === "WITHDRAW") {
     return { ...base, value: amount, valueCurrency: leg.nativeCurrency };
   }
-
   return base;
 }
