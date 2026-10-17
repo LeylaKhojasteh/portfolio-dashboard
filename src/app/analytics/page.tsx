@@ -161,20 +161,26 @@ function AnalyticsPageContent() {
             <div>
               <span className="text-[10px] text-ink-faint">USD/TOMAN</span>
               <p className="numeric text-[12px] font-semibold text-ink">
-                {formatNumber(marketOverview.usdToToman)}
+                {marketOverview.usdToToman === null ? "—" : formatNumber(marketOverview.usdToToman)}
               </p>
+              {marketOverview.usdToToman !== null ? (
+                <span className="text-[9px] text-ink-faint">
+                  {marketOverview.usdToTomanStale ? "stale" : "live"}
+                </span>
+              ) : null}
             </div>
             <div>
               <span className="text-[10px] text-ink-faint">BTC/USD</span>
               <p className="numeric text-[12px] font-semibold text-ink">
-                {formatNumber(marketOverview.btcToUsd)}
+                {marketOverview.btcToUsd === null ? "—" : formatNumber(marketOverview.btcToUsd)}
               </p>
             </div>
             <div>
               <span className="text-[10px] text-ink-faint">GOLD/TOMAN</span>
               <p className="numeric text-[12px] font-semibold text-ink">
-                {formatNumber(marketOverview.gold18ToToman)}
+                {marketOverview.gold18ToToman === null ? "—" : formatNumber(marketOverview.gold18ToToman)}
               </p>
+              <span className="text-[9px] text-ink-faint">recorded</span>
             </div>
           </div>
         ) : (

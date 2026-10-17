@@ -28,12 +28,16 @@ export interface AnalyticsApiResponse {
   allocation: AllocationSliceApiDto[];
   recentActivity: RecentActivityItem[];
   marketOverview: {
-    id: number;
-    indicatorDate: Date;
-    usdToToman: number;
-    btcToUsd: number;
-    gold18ToToman: number;
-    notes: string | null;
+    /** Current USD→Toman rate, or null when unavailable. */
+    usdToToman: number | null;
+    /** Where the rate came from (e.g. "tabdeal:..." or "recorded:market_indicators"). */
+    usdToTomanSource: string;
+    /** True when the rate is a cached/recorded figure rather than a fresh fetch. */
+    usdToTomanStale: boolean;
+    /** Live BTC/USD, or null when the quote is unavailable. */
+    btcToUsd: number | null;
+    /** Recorded gold indicator (no live provider), or null. */
+    gold18ToToman: number | null;
   } | null;
 }
 

@@ -10,6 +10,10 @@ Already migrated and in use. `prisma migrate status` reports **up to date**:
 | `0001_auth_portfolios` | users, portfolios, sessions, accounts, password_reset_tokens, `assets.portfolio_id` |
 | `0002_supabase_identity` | `users.auth_user_id UUID UNIQUE`, `password_hash` nullable |
 | `0003_private_table_hardening` | RLS on the private tables + revoke anon/authenticated |
+| `0004_transaction_semantics` | `transactions.price_currency`, `fee_currency`, `is_external` |
+| `0005_transaction_quantity_kind` | `transactions.quantity_kind` |
+| `0006_asset_quote_symbol` | `assets.quote_symbol` |
+| `0007_transaction_monetary_amount` | `transactions.monetary_amount` |
 
 Do not run `migrate reset`, `db push`, or edit applied migrations. The baseline
 row is already recorded; its checksum must not be changed.

@@ -22,8 +22,6 @@ export interface TransactionApiDto {
   groupId: number | null;
   notes: string | null;
   toAssetName: string | null;
-  /** The asset's native_currency (currency of amount/price). */
-  assetCurrency: string | null;
   /** User-facing monetary amount: cash amount, or units×price, else null. */
   monetaryAmount: string | null;
   /** Asset units (stored for in-kind rows, derived for cash rows), else null. */

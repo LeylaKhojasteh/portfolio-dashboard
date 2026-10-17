@@ -120,7 +120,6 @@ export async function GET(request: Request) {
         asset: assetName,
         assetDisplayName: translateAssetName(assetName, language),
         location: translateLocation(assetLocation, language),
-        assetCurrency: tx.assets_transactions_asset_idToassets?.native_currency ?? null,
         toAssetName: tx.to_asset_id != null ? toAssetNames.get(tx.to_asset_id) ?? null : null,
         // Derived monetary projection (separate from the stored columns).
         monetaryAmount,

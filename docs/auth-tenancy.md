@@ -60,6 +60,11 @@ destination configured, no production evidence):
 | `0000_baseline` | records the four pre-existing financial tables as the baseline (no DDL) | **applied (resolved)** |
 | `0001_auth_portfolios` | users, portfolios, sessions, accounts, password_reset_tokens; `assets.portfolio_id` | **applied** |
 | `0002_supabase_identity` | `users.auth_user_id UUID UNIQUE`; `password_hash` nullable | **applied** |
+| `0003_private_table_hardening` | RLS on the private tables + revoke anon/authenticated | **applied** |
+| `0004_transaction_semantics` | `transactions.price_currency`, `fee_currency`, `is_external` | **applied** |
+| `0005_transaction_quantity_kind` | `transactions.quantity_kind` | **applied** |
+| `0006_asset_quote_symbol` | `assets.quote_symbol` (optional Binance instrument) | **applied** |
+| `0007_transaction_monetary_amount` | `transactions.monetary_amount` (owner-confirmed principal) | **applied** |
 
 The owner-dependent backfill is **not** a migration; it is the standalone,
 dry-run-by-default `scripts/backfill-default-portfolio.mjs`.

@@ -6,6 +6,8 @@ import { translateLocation, type Language } from "@/lib/i18n/locations";
 import { normalizeCurrency } from "@/lib/valuation";
 import { isUsdtAssetName } from "@/lib/usdt";
 import { computeTransactionValue } from "@/lib/transaction-value";
+import { resolveCurrentRate } from "@/lib/fx/current";
+import { getQuotes } from "@/lib/quotes/service";
 
 interface AllocationSlice {
   id: string;
@@ -23,11 +25,22 @@ export async function GET(request: Request) {
   const language: Language = searchParams.get("lang") === "FA" ? "FA" : "EN";
 
   return withPortfolio(request, async ({ portfolioId }) => {
-    const [allocation, recentActivity, marketOverview] = await Promise.all([
+    const [allocation, recentActivity, recordedMarket, rateSnapshot] = await Promise.all([
       portfolioService.getAssetAllocation(portfolioId, language),
       portfolioService.getRecentActivity(portfolioId, 50, language),
       portfolioService.getMarketOverview(),
+      // Current USD→Toman rate (Tabdeal live, recorded fallback).
+      resolveCurrentRate(),
     ]);
+
+    // Current BTC price from the live quote path; null when unavailable.
+    let btcToUsd: number | null = null;
+    try {
+      const { quotes } = await getQuotes({ slugs: ["bitcoin"] });
+      btcToUsd = quotes.find((quote) => quote.instrumentId === "bitcoin")?.price ?? null;
+    } catch {
+      btcToUsd = null;
+    }
 
     // Percentages come straight from the shared valuation, so the donut, the
     // bars and the assets table can never disagree on the basis. Assets whose
@@ -77,7 +90,15 @@ export async function GET(request: Request) {
             : new Date().toISOString().slice(0, 10),
         };
       }),
-      marketOverview,
+      marketOverview: {
+        // Current rate and live BTC; gold has no live provider, so the recorded
+        // indicator value is kept (and remains a dated, recorded figure).
+        usdToToman: rateSnapshot.available ? rateSnapshot.rate : null,
+        usdToTomanSource: rateSnapshot.source,
+        usdToTomanStale: rateSnapshot.stale,
+        btcToUsd,
+        gold18ToToman: recordedMarket ? recordedMarket.gold18ToToman : null,
+      },
     });
   });
 }
