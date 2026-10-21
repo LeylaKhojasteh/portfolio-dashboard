@@ -139,13 +139,24 @@ export function Sidebar({ collapsed, onNavigate, onMouseEnter, onMouseLeave, cla
               collapsed ? "w-0 opacity-0" : "w-auto opacity-100",
             )}
           >
-            <p className="truncate text-[12px] leading-tight font-medium text-ink">
-              {identity?.email ?? (identityLoading ? "…" : t("account.loginTitle"))}
-            </p>
-            <p className="mt-0.5 truncate text-[10px] leading-none text-ink-faint">{t("auth.signedInAs")}</p>
+            {identity?.email ? (
+              <>
+                <p className="truncate text-[12px] leading-tight font-medium text-ink">{identity.email}</p>
+                <p className="mt-0.5 truncate text-[10px] leading-none text-ink-faint">{t("auth.signedInAs")}</p>
+              </>
+            ) : identityLoading ? (
+              <p className="truncate text-[12px] leading-tight font-medium text-ink">…</p>
+            ) : (
+              <Link
+                href="/login"
+                className="truncate text-[12px] leading-tight font-medium text-accent hover:underline"
+              >
+                {t("account.loginTitle")}
+              </Link>
+            )}
           </div>
 
-          {!collapsed ? (
+          {!collapsed && identity?.email ? (
             <button
               type="button"
               onClick={() => void signOut()}

@@ -5,11 +5,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "node --experimental-transform-types --test src/lib/data-contract.test.mjs src/lib/auth-security.test.mjs src/lib/transaction-contract.test.mjs src/lib/stage4.test.mjs src/lib/fx.test.mjs",
-    "postinstall": "prisma skills sync || exit 0",
+    "postinstall": "prisma generate",
     "contract:emit": "prisma contract emit"
   },
   "dependencies": {

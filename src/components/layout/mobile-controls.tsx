@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, SlidersHorizontal, X } from "lucide-react";
+import { Check, SlidersHorizontal, X, LogIn } from "lucide-react";
 import type { Currency, DateRange } from "@/types";
 import { cx } from "@/lib/cx";
 import { CURRENCY_OPTIONS, DATE_RANGE_OPTIONS } from "@/lib/constants";
 import { LOCALES, LOCALE_LIST, type Locale } from "@/locales";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import Link from "next/link";
+import { useAccountIdentity } from "@/lib/use-account-identity";
 
 const LANGUAGE_OPTIONS = LOCALE_LIST.map(({ value }) => ({ value, label: value }));
 
@@ -36,6 +38,7 @@ export function MobileControls({
 }: MobileControlsProps) {
   const t = useTranslate();
   const { locale, setLocale } = useLocale();
+  const { identity, loading: identityLoading } = useAccountIdentity();
   const [isOpen, setIsOpen] = useState(false);
 
   const rangeOptions = DATE_RANGE_OPTIONS.map((option) => ({
@@ -154,6 +157,19 @@ export function MobileControls({
                       onChange={onCurrencyChange}
                     />
                   </div>
+
+                  {!identity && !identityLoading ? (
+                    <div className="pt-2 border-t border-line">
+                      <Link
+                        href="/login"
+                        onClick={() => setIsOpen(false)}
+                        className="flex w-full h-11 items-center justify-center gap-2 rounded-lg border border-accent-line bg-accent-soft px-4 text-[13px] font-semibold text-accent-deep transition-colors active:scale-[0.99]"
+                      >
+                        <LogIn className="size-4" strokeWidth={1.9} />
+                        {t("auth.signIn")}
+                      </Link>
+                    </div>
+                  ) : null}
                 </div>
 
                 <button
