@@ -60,6 +60,18 @@ export async function proxy(request: NextRequest) {
     return target;
   };
 
+  // Supabase falls back to the project's Site URL when the requested redirect
+  // is not allow-listed, appending ?code= to the root instead of our callback.
+  // Forward any stray auth code so the PKCE exchange still happens.
+  const strayCode = request.nextUrl.searchParams.get("code");
+  if (strayCode && path !== "/auth/callback") {
+    const callbackUrl = new URL("/auth/callback", request.url);
+    callbackUrl.searchParams.set("code", strayCode);
+    const next = request.nextUrl.searchParams.get("next");
+    callbackUrl.searchParams.set("next", next ?? "/reset-password");
+    return withRefreshedCookies(NextResponse.redirect(callbackUrl));
+  }
+
   if (!user && isProtectedPath(path)) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", path);
