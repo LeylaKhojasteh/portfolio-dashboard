@@ -12,6 +12,8 @@ import { fetchBinancePrices } from "./binance.ts";
 const FRESH_MS = 15_000;
 
 const cache = new Map<string, Quote>();
+/** Identical in-flight requests (same instrument set) share one provider call. */
+const inFlight = new Map<string, Promise<QuotesResult>>();
 
 export interface QuotesResult {
   quotes: Quote[];
@@ -29,12 +31,30 @@ export async function getQuotes(
   request: QuotesRequest,
   fetchImpl: typeof fetch = fetch,
 ): Promise<QuotesResult> {
+  const slugs = [...new Set((request.slugs ?? []).map((s) => s.trim().toLowerCase()).filter(Boolean))].slice(0, 20);
+  const symbols = [...new Set((request.binanceSymbols ?? []).map((s) => s.trim().toUpperCase()).filter(Boolean))].slice(0, 20);
+
+  const key = `cg:${[...slugs].sort().join(",")}|bn:${[...symbols].sort().join(",")}`;
+  const pending = inFlight.get(key);
+  if (pending) return pending;
+
+  const requestPromise = loadQuotes(slugs, symbols, fetchImpl);
+  inFlight.set(key, requestPromise);
+  try {
+    return await requestPromise;
+  } finally {
+    if (inFlight.get(key) === requestPromise) inFlight.delete(key);
+  }
+}
+
+async function loadQuotes(
+  slugs: string[],
+  symbols: string[],
+  fetchImpl: typeof fetch,
+): Promise<QuotesResult> {
   const now = Date.now();
   const fresh: Quote[] = [];
   const failures: QuoteFailure[] = [];
-
-  const slugs = [...new Set((request.slugs ?? []).map((s) => s.trim().toLowerCase()).filter(Boolean))].slice(0, 20);
-  const symbols = [...new Set((request.binanceSymbols ?? []).map((s) => s.trim().toUpperCase()).filter(Boolean))].slice(0, 20);
 
   const cgToFetch: QuoteInstrument[] = [];
   for (const slug of slugs) {
@@ -85,4 +105,5 @@ export async function getQuotes(
 /** Test-only: clears the shared cache. */
 export function resetQuoteCache(): void {
   cache.clear();
+  inFlight.clear();
 }

@@ -1,4 +1,5 @@
 import { ensureOk } from "@/lib/api-client/error";
+import { cachedRequest } from "@/lib/api-client/request-cache";
 
 export interface PerformanceApiResponse {
   portfolio: {
@@ -41,9 +42,11 @@ export interface PerformanceApiResponse {
   unknownFlowDates: string[];
 }
 
-export async function getPerformance(portfolioId: number) {
-  const res = await fetch(`/api/performance?portfolioId=${portfolioId}`, { cache: "no-store" });
-  await ensureOk(res);
-  const json = await res.json();
-  return json.data as PerformanceApiResponse;
+export function getPerformance(portfolioId: number) {
+  return cachedRequest(`performance:${portfolioId}`, async () => {
+    const res = await fetch(`/api/performance?portfolioId=${portfolioId}`, { cache: "no-store" });
+    await ensureOk(res);
+    const json = await res.json();
+    return json.data as PerformanceApiResponse;
+  });
 }

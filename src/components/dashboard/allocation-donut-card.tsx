@@ -9,7 +9,7 @@ import { AllocationDonutChart } from "@/components/charts/allocation-donut-chart
 import { AssetIcon } from "@/components/ui/asset-icon";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useEffect, useState } from "react";
-import { getAnalytics, type AllocationSliceApiDto as Slice } from "@/lib/api-client/analytics";
+import { getAllocation, type AllocationSliceApiDto as Slice } from "@/lib/api-client/allocation";
 import { PortfolioEmptyNotice, RetryNotice } from "@/components/dashboard/portfolio-state";
 
 /** Row 2 right — donut of weights plus a colour-matched, column-aligned legend. */
@@ -33,10 +33,10 @@ export function AllocationDonutCard() {
     setLoading(true);
     setError(null);
 
-    getAnalytics(selectedId, locale)
+    getAllocation(selectedId, locale)
       .then((data) => {
         if (!cancelled) {
-          setSlices(data.allocation);
+          setSlices(data);
           setLoading(false);
         }
       })

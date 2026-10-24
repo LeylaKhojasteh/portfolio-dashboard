@@ -7,6 +7,7 @@ import { useDashboardPreferences } from "@/components/layout/dashboard-preferenc
 import { usePortfolio } from "@/components/layout/portfolio-provider";
 import { formatMoneyOrDash, formatNumber, formatUsdInCurrency } from "@/lib/format";
 import { getAssets, type AssetApiDto } from "@/lib/api-client/assets";
+import { invalidatePortfolioData } from "@/lib/api-client/request-cache";
 import { useLiveQuotes } from "@/lib/use-live-quotes";
 import { slugForAssetName } from "@/lib/quotes/instruments";
 import { AssetForm } from "@/components/assets/asset-form";
@@ -69,6 +70,7 @@ function AssetsPageContent() {
   const { quotes, failures: quoteFailures } = useLiveQuotes(quoteRefs.slugs, quoteRefs.symbols);
 
   function afterSave(msg: string) {
+    invalidatePortfolioData();
     setMessage(msg);
     setAdding(false);
     setValuing(null);

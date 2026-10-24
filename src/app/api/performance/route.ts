@@ -4,6 +4,7 @@ import { ok } from "@/lib/api/response";
 import { withPortfolio } from "@/lib/api/guard";
 import { toDateOnly } from "@/lib/date";
 import { buildFxSeries, latestRate } from "@/lib/fx";
+import { cachedServer } from "@/lib/server-cache";
 
 /** A partial total that covers nothing convertible is unknown, not a valid zero. */
 function currentTotal(hasAssets: boolean, complete: boolean, total: number): number | null {
@@ -12,8 +13,7 @@ function currentTotal(hasAssets: boolean, complete: boolean, total: number): num
   return total > 0 ? total : null;
 }
 
-export async function GET(request: Request) {
-  return withPortfolio(request, async ({ portfolioId }) => {
+async function buildPerformance(portfolioId: number) {
     const [markets, performance, summary] = await Promise.all([
       marketRepository.getAllMarketIndicators(),
       portfolioService.getPerformance(portfolioId),
@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     const fx = buildFxSeries(dated.map(({ date, usdToToman }) => ({ date, usdToToman })));
     const latest = latestRate(fx);
 
-    return ok({
+    return {
       portfolio: performance.points,
       btc: dated.map((market) => market.btcToUsd),
       btcDates: dated.map((market) => market.date),
@@ -55,6 +55,14 @@ export async function GET(request: Request) {
       unknownFeeCount: performance.unknownFeeCount,
       unknownRateCount: performance.unknownRateCount,
       unknownFlowDates: performance.unknownFlowDates,
-    });
+    };
+}
+
+export async function GET(request: Request) {
+  return withPortfolio(request, async ({ portfolioId }) => {
+    const data = await cachedServer(`performance:${portfolioId}`, () =>
+      buildPerformance(portfolioId),
+    );
+    return ok(data);
   });
 }

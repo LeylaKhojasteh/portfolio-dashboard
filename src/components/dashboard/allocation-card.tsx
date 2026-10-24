@@ -7,7 +7,7 @@ import { AllocationBarChart } from "@/components/charts/allocation-bar-chart";
 import { AllocationStackBar } from "@/components/charts/allocation-stack-bar";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useEffect, useState } from "react";
-import { getAnalytics, type AllocationSliceApiDto as Slice } from "@/lib/api-client/analytics";
+import { getAllocation, type AllocationSliceApiDto as Slice } from "@/lib/api-client/allocation";
 import { PortfolioEmptyNotice, RetryNotice } from "@/components/dashboard/portfolio-state";
 
 /** Row 3 left — stacked share strip above the ranked horizontal bars. */
@@ -29,10 +29,10 @@ export function AllocationCard() {
     setLoading(true);
     setError(null);
 
-    getAnalytics(selectedId, locale)
+    getAllocation(selectedId, locale)
       .then((data) => {
         if (!cancelled) {
-          setSlices(data.allocation);
+          setSlices(data);
           setLoading(false);
         }
       })

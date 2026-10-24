@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { badRequest, conflict, notFoundError } from "@/lib/api/errors";
 import { parseNewAssetInput, parseNewValuationInput } from "@/lib/asset-valuation-contract";
+import { invalidateServerData } from "@/lib/server-cache";
 
 /**
  * Manual asset valuation workflow. An asset (name/type/location/native_currency)
@@ -12,7 +13,7 @@ export async function createAssetWithValuation(
   raw: unknown,
 ): Promise<{ assetId: number }> {
   const input = parseNewAssetInput(raw);
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const asset = await tx.assets.create({
       data: {
         name: input.name,
@@ -35,6 +36,8 @@ export async function createAssetWithValuation(
     });
     return { assetId: asset.id };
   });
+  invalidateServerData();
+  return result;
 }
 
 /** Records a new dated valuation for an existing owned asset. No duplicate asset. */
@@ -44,7 +47,7 @@ export async function recordAssetValuation(
   raw: unknown,
 ): Promise<{ holdingId: number }> {
   const input = parseNewValuationInput(raw);
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const asset = await tx.assets.findFirst({
       where: { id: assetId, portfolio_id: portfolioId },
       select: { id: true, native_currency: true },
@@ -74,4 +77,6 @@ export async function recordAssetValuation(
       throw error;
     }
   });
+  invalidateServerData();
+  return result;
 }

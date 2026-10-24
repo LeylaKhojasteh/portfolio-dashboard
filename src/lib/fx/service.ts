@@ -14,6 +14,8 @@ const OBSERVED_STALE_MS = 60_000;
 
 let cache: TabdealRate | null = null;
 let cachedAt = 0;
+/** A cold burst must not fan out into one provider call per consumer. */
+let inFlight: Promise<CurrentRate> | null = null;
 
 export interface CurrentRate {
   rate: number | null;
@@ -44,28 +46,39 @@ function present(rate: TabdealRate, servedStale: boolean, failure: string | null
 export async function getCurrentUsdTomanRate(fetchImpl: typeof fetch = fetch): Promise<CurrentRate> {
   const now = Date.now();
   if (cache && now - cachedAt < FRESH_MS) return present(cache, false, null);
+  if (inFlight) return inFlight;
 
-  const { rate, failure } = await fetchTabdealUsdtIrt(fetchImpl);
-  if (rate) {
-    cache = rate;
-    cachedAt = now;
-    return present(rate, false, null);
+  const pending = (async (): Promise<CurrentRate> => {
+    const { rate, failure } = await fetchTabdealUsdtIrt(fetchImpl);
+    if (rate) {
+      cache = rate;
+      cachedAt = now;
+      return present(rate, false, null);
+    }
+    if (cache) return present(cache, true, failure ?? "provider_error");
+    return {
+      rate: null,
+      currency: null,
+      source: null,
+      observedAt: null,
+      fetchedAt: null,
+      stale: false,
+      available: false,
+      failure: failure ?? "provider_error",
+    };
+  })();
+
+  inFlight = pending;
+  try {
+    return await pending;
+  } finally {
+    if (inFlight === pending) inFlight = null;
   }
-  if (cache) return present(cache, true, failure ?? "provider_error");
-  return {
-    rate: null,
-    currency: null,
-    source: null,
-    observedAt: null,
-    fetchedAt: null,
-    stale: false,
-    available: false,
-    failure: failure ?? "provider_error",
-  };
 }
 
 /** Test-only: clears the cache. */
 export function resetFxCache(): void {
   cache = null;
   cachedAt = 0;
+  inFlight = null;
 }

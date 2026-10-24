@@ -1,22 +1,25 @@
 import { prisma } from "@/lib/prisma";
 import type { MarketIndicatorDto } from "@/lib/dto/market.dto";
+import { cachedServer } from "@/lib/server-cache";
 
 export const marketRepository = {
   async getLatestMarketIndicators(): Promise<MarketIndicatorDto | null> {
-    const indicator = await prisma.market_indicators.findFirst({
-      orderBy: { indicator_date: "desc" },
-    });
+    return cachedServer("markets:latest", async () => {
+      const indicator = await prisma.market_indicators.findFirst({
+        orderBy: { indicator_date: "desc" },
+      });
 
-    if (!indicator) return null;
+      if (!indicator) return null;
 
-    return {
-      id: indicator.id,
-      indicatorDate: indicator.indicator_date,
-      usdToToman: Number(indicator.usd_to_toman),
-      btcToUsd: Number(indicator.btc_to_usd),
-      gold18ToToman: Number(indicator.gold18_to_toman),
-      notes: indicator.notes,
-    };
+      return {
+        id: indicator.id,
+        indicatorDate: indicator.indicator_date,
+        usdToToman: Number(indicator.usd_to_toman),
+        btcToUsd: Number(indicator.btc_to_usd),
+        gold18ToToman: Number(indicator.gold18_to_toman),
+        notes: indicator.notes,
+      };
+    }, 15_000);
   },
 
   async getMarketIndicatorsHistory(limit = 100): Promise<MarketIndicatorDto[]> {
@@ -35,19 +38,26 @@ export const marketRepository = {
     }));
   },
 
-  /** Full dated rate series in chronological order, for historical conversion. */
-  async getAllMarketIndicators(): Promise<MarketIndicatorDto[]> {
-    const indicators = await prisma.market_indicators.findMany({
-      orderBy: { indicator_date: "asc" },
-    });
+  /**
+   * Full dated rate series in chronological order, for historical conversion.
+   * Capped at the most recent `limit` rows so the series cannot grow without
+   * bound; 1000 daily points covers well beyond the 1Y chart range.
+   */
+  async getAllMarketIndicators(limit = 1000): Promise<MarketIndicatorDto[]> {
+    return cachedServer(`markets:all:${limit}`, async () => {
+      const indicators = await prisma.market_indicators.findMany({
+        orderBy: { indicator_date: "desc" },
+        take: limit,
+      });
 
-    return indicators.map((indicator) => ({
-      id: indicator.id,
-      indicatorDate: indicator.indicator_date,
-      usdToToman: Number(indicator.usd_to_toman),
-      btcToUsd: Number(indicator.btc_to_usd),
-      gold18ToToman: Number(indicator.gold18_to_toman),
-      notes: indicator.notes,
-    }));
+      return indicators.reverse().map((indicator) => ({
+        id: indicator.id,
+        indicatorDate: indicator.indicator_date,
+        usdToToman: Number(indicator.usd_to_toman),
+        btcToUsd: Number(indicator.btc_to_usd),
+        gold18ToToman: Number(indicator.gold18_to_toman),
+        notes: indicator.notes,
+      }));
+    }, 30_000);
   },
 };

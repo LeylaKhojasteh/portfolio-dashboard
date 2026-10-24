@@ -110,6 +110,22 @@ test("quotes: the shared cache avoids duplicate provider calls within the TTL", 
   assert.equal(calls, 1, "second call served from cache");
 });
 
+test("quotes: concurrent identical requests share one provider call", async () => {
+  resetQuoteCache();
+  let calls = 0;
+  const mock = async () => {
+    calls += 1;
+    return { ok: true, status: 200, json: async () => ({ bitcoin: { usd: 101, last_updated_at: 1 } }) };
+  };
+  const [a, b] = await Promise.all([
+    getQuotes({ slugs: ["bitcoin"] }, mock),
+    getQuotes({ slugs: ["bitcoin"] }, mock),
+  ]);
+  assert.equal(calls, 1, "one instrument set must produce one provider call");
+  assert.equal(a.quotes[0].price, 101);
+  assert.equal(b.quotes[0].price, 101);
+});
+
 test("quotes: an unsupported slug is reported and never given another asset's price", async () => {
   resetQuoteCache();
   const { quotes, failures } = await getQuotes({ slugs: ["dogecoin"] }, async () => {

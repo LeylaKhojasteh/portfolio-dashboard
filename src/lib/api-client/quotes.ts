@@ -31,7 +31,9 @@ export async function getQuotes(
   const params = new URLSearchParams();
   if (uniqueSlugs.length) params.set("symbols", uniqueSlugs.join(","));
   if (uniqueSymbols.length) params.set("binance", uniqueSymbols.join(","));
-  const res = await fetch(`/api/quotes?${params.toString()}`, { cache: "no-store" });
+  // Public data with a 15s Cache-Control; letting the browser reuse it matches
+  // the poll interval and avoids a needless function invocation per poll.
+  const res = await fetch(`/api/quotes?${params.toString()}`);
   if (!res.ok) throw new Error("Failed to fetch quotes");
   const json = await res.json();
   return json.data;

@@ -33,7 +33,7 @@ export async function GET(request: Request) {
       .slice()
       .sort((a, b) => a.symbol.localeCompare(b.symbol))
       .slice(0, 20);
-    return publicOk({ available: all.length > 0, symbols: matches });
+    return publicOk({ available: all.length > 0, symbols: matches }, 200, 300);
   } catch {
     return serverError("Failed to fetch instruments");
   }

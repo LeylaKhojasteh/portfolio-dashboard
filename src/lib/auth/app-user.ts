@@ -16,12 +16,15 @@ export async function ensureAppUser(authUser: AuthUser): Promise<{ id: number }>
     select: { id: true },
   });
 
-  const byEmail = authUser.email
-    ? await prisma.users.findUnique({
-        where: { email: authUser.email },
-        select: { id: true, auth_user_id: true },
-      })
-    : null;
+  // The verified auth id is the primary link. An existing link is conclusive,
+  // so the email lookup (and its extra round trip) is skipped entirely.
+  const byEmail =
+    byAuthId === null && authUser.email
+      ? await prisma.users.findUnique({
+          where: { email: authUser.email },
+          select: { id: true, auth_user_id: true },
+        })
+      : null;
 
   const decision = decideProvisioning(authUser.authUserId, authUser.email, {
     byAuthId,

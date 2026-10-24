@@ -35,7 +35,9 @@ async function tick() {
   if (typeof document !== "undefined" && document.hidden) return;
   inFlight = true;
   try {
-    const res = await fetch("/api/fx", { cache: "no-store" });
+    // /api/fx is public with a 15s Cache-Control; the browser may serve it from
+    // cache instead of invoking a function on every poll.
+    const res = await fetch("/api/fx");
     if (res.ok) {
       const json = (await res.json()) as { data?: CurrentRateDto };
       if (json?.data) {

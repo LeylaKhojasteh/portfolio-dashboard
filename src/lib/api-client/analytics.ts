@@ -1,17 +1,6 @@
-import type { PaletteKey } from "@/lib/chart-theme";
 import { ensureOk } from "@/lib/api-client/error";
-
-export interface AllocationSliceApiDto {
-  id: PaletteKey;
-  assetId: number;
-  /** Translated asset name only. */
-  label: string;
-  /** Translated generic storage category. */
-  location: string;
-  percentage: number;
-  value: number;
-  color: string;
-}
+import { cachedRequest } from "@/lib/api-client/request-cache";
+import type { AllocationSliceApiDto } from "@/lib/api-client/allocation";
 
 export interface RecentActivityItem {
   id: number;
@@ -41,13 +30,15 @@ export interface AnalyticsApiResponse {
   } | null;
 }
 
-export async function getAnalytics(
+export function getAnalytics(
   portfolioId: number,
   language: "EN" | "FA" = "EN",
 ): Promise<AnalyticsApiResponse> {
-  const params = new URLSearchParams({ portfolioId: String(portfolioId), lang: language });
-  const res = await fetch(`/api/analytics?${params.toString()}`, { cache: "no-store" });
-  await ensureOk(res);
-  const json = await res.json();
-  return json.data;
+  return cachedRequest(`analytics:${portfolioId}:${language}`, async () => {
+    const params = new URLSearchParams({ portfolioId: String(portfolioId), lang: language });
+    const res = await fetch(`/api/analytics?${params.toString()}`, { cache: "no-store" });
+    await ensureOk(res);
+    const json = await res.json();
+    return json.data as AnalyticsApiResponse;
+  });
 }

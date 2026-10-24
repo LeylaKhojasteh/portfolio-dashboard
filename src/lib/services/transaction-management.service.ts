@@ -6,6 +6,7 @@ import {
   parseNewTransactionInput,
   type ParsedTransaction,
 } from "@/lib/transaction-contract";
+import { invalidateServerData } from "@/lib/server-cache";
 
 /**
  * Maps the parsed contract to transaction columns. The execution/monetary
@@ -60,7 +61,7 @@ function buildWriteData(input: ParsedTransaction) {
 /** Creates one transaction; asset ownership is resolved server-side. */
 export async function createTransaction(portfolioId: number, raw: unknown): Promise<{ id: number }> {
   const input = parseNewTransactionInput(raw);
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const asset = await tx.assets.findFirst({
       where: { id: input.assetId, portfolio_id: portfolioId },
       select: { id: true },
@@ -78,6 +79,8 @@ export async function createTransaction(portfolioId: number, raw: unknown): Prom
     const created = await tx.transactions.create({ data: buildWriteData(input), select: { id: true } });
     return { id: created.id };
   });
+  invalidateServerData();
+  return result;
 }
 
 export async function updateTransaction(
@@ -86,7 +89,7 @@ export async function updateTransaction(
   raw: unknown,
 ): Promise<{ id: number }> {
   const input = parseNewTransactionInput(raw);
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.transactions.findFirst({
       where: { id: transactionId, assets_transactions_asset_idToassets: { portfolio_id: portfolioId } },
       select: { id: true, group_id: true },
@@ -115,10 +118,12 @@ export async function updateTransaction(
     await tx.transactions.update({ where: { id: transactionId }, data: buildWriteData(input) });
     return { id: transactionId };
   });
+  invalidateServerData();
+  return result;
 }
 
 export async function deleteTransaction(portfolioId: number, transactionId: number): Promise<{ id: number }> {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.transactions.findFirst({
       where: { id: transactionId, assets_transactions_asset_idToassets: { portfolio_id: portfolioId } },
       select: { id: true, group_id: true },
@@ -133,4 +138,6 @@ export async function deleteTransaction(portfolioId: number, transactionId: numb
     await tx.transactions.delete({ where: { id: transactionId } });
     return { id: transactionId };
   });
+  invalidateServerData();
+  return result;
 }

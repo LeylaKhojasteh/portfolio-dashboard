@@ -1,32 +1,18 @@
 import { portfolioService } from "@/lib/services/portfolio.service";
 import { ok } from "@/lib/api/response";
 import { withPortfolio } from "@/lib/api/guard";
-import { ASSET_PALETTE, toPaletteKey } from "@/lib/chart-theme";
+import { getAllocationSlices } from "@/lib/services/allocation-view.service";
 import { translateLocation, type Language } from "@/lib/i18n/locations";
 import { normalizeCurrency } from "@/lib/valuation";
 import { isUsdtAssetName } from "@/lib/usdt";
 import { computeTransactionValue } from "@/lib/transaction-value";
 import { resolveCurrentRate } from "@/lib/fx/current";
 import { getQuotes } from "@/lib/quotes/service";
+import { cachedServer } from "@/lib/server-cache";
 
-interface AllocationSlice {
-  id: string;
-  assetId: number;
-  /** Translated asset name only. */
-  label: string;
-  location: string;
-  percentage: number;
-  value: number;
-  color: string;
-}
-
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const language: Language = searchParams.get("lang") === "FA" ? "FA" : "EN";
-
-  return withPortfolio(request, async ({ portfolioId }) => {
-    const [allocation, recentActivity, recordedMarket, rateSnapshot] = await Promise.all([
-      portfolioService.getAssetAllocation(portfolioId, language),
+async function buildAnalytics(portfolioId: number, language: Language) {
+    const [slices, recentActivity, recordedMarket, rateSnapshot] = await Promise.all([
+      getAllocationSlices(portfolioId, language),
       portfolioService.getRecentActivity(portfolioId, 50, language),
       portfolioService.getMarketOverview(),
       // Current USD→Toman rate (Tabdeal live, recorded fallback).
@@ -42,26 +28,7 @@ export async function GET(request: Request) {
       btcToUsd = null;
     }
 
-    // Percentages come straight from the shared valuation, so the donut, the
-    // bars and the assets table can never disagree on the basis. Assets whose
-    // value is unknown are omitted rather than plotted as a fabricated zero.
-    const slices: AllocationSlice[] = allocation
-      .filter((item) => item.valueUsd !== null && item.weight !== null)
-      .map((item) => {
-        const paletteKey = toPaletteKey(item.name);
-        const color = ASSET_PALETTE[paletteKey] ?? "#8c8474";
-        return {
-          id: paletteKey,
-          assetId: item.assetId,
-          label: item.displayName,
-          location: item.location,
-          percentage: item.weight as number,
-          value: item.valueUsd as number,
-          color,
-        };
-      });
-
-    return ok({
+    return {
       allocation: slices,
       recentActivity: recentActivity.map((tx) => {
         const projection = computeTransactionValue({
@@ -99,6 +66,17 @@ export async function GET(request: Request) {
         btcToUsd,
         gold18ToToman: recordedMarket ? recordedMarket.gold18ToToman : null,
       },
-    });
+    };
+}
+
+export async function GET(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const language: Language = searchParams.get("lang") === "FA" ? "FA" : "EN";
+
+  return withPortfolio(request, async ({ portfolioId }) => {
+    const data = await cachedServer(`analytics:${portfolioId}:${language}`, () =>
+      buildAnalytics(portfolioId, language),
+    );
+    return ok(data);
   });
 }

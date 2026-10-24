@@ -20,7 +20,19 @@ export function serverError(message = "Internal server error"): Response {
   return Response.json({ ok: false, message }, { status: 500, headers: PRIVATE_HEADERS });
 }
 
-/** Public, cacheable response (e.g. shared market indicators). */
-export function publicOk<T>(data: T, status = 200): Response {
-  return Response.json({ ok: true, data }, { status });
+/**
+ * Public, cacheable response (e.g. shared market indicators). The short
+ * browser/CDN TTL matches the server-side quote/FX freshness window and keeps
+ * repeat polls from reaching a serverless function at all.
+ */
+export function publicOk<T>(data: T, status = 200, maxAgeSeconds = 15): Response {
+  return Response.json(
+    { ok: true, data },
+    {
+      status,
+      headers: {
+        "Cache-Control": `public, max-age=${maxAgeSeconds}, s-maxage=${maxAgeSeconds}, stale-while-revalidate=${maxAgeSeconds * 2}`,
+      },
+    },
+  );
 }

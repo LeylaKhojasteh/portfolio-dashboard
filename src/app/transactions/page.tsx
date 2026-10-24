@@ -12,6 +12,7 @@ import {
   type TransactionApiDto,
 } from "@/lib/api-client/transactions";
 import { getAssets } from "@/lib/api-client/assets";
+import { invalidatePortfolioData } from "@/lib/api-client/request-cache";
 import { ApiClientError } from "@/lib/api-client/error";
 import { TransactionForm } from "@/components/transactions/transaction-form";
 import { Card } from "@/components/ui/card";
@@ -75,6 +76,7 @@ function TransactionsPageContent() {
   }, [locale, selectedId, attempt, filter]);
 
   function afterMutation(msg: string) {
+    invalidatePortfolioData();
     setMessage(msg);
     setFormOpen(false);
     setEditing(null);

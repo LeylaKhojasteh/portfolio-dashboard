@@ -62,6 +62,24 @@ test("fx service: the ~15s cache avoids duplicate provider calls", async () => {
   assert.equal(calls, 1);
 });
 
+test("fx service: concurrent consumers share one provider call", async () => {
+  resetFxCache();
+  let calls = 0;
+  const mock = async () => {
+    calls += 1;
+    return { ok: true, status: 200, json: async () => [{ price: "265300", time: Date.now() - 1000 }] };
+  };
+  const [a, b, c] = await Promise.all([
+    getCurrentUsdTomanRate(mock),
+    getCurrentUsdTomanRate(mock),
+    getCurrentUsdTomanRate(mock),
+  ]);
+  assert.equal(calls, 1, "a cold burst must not fan out to the provider");
+  assert.equal(a.rate, 265300);
+  assert.equal(b.rate, 265300);
+  assert.equal(c.rate, 265300);
+});
+
 test("fx service: an old trade is stale even on a fresh fetch (no fake freshness)", async () => {
   resetFxCache();
   const result = await getCurrentUsdTomanRate(okTrades([{ price: "265300", time: Date.now() - 120_000 }]));
