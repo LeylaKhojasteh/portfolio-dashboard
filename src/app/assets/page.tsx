@@ -145,7 +145,7 @@ function AssetsPageContent() {
       ) : (
         <>
           {/* Phones: a readable card per asset instead of a six-column scroll. */}
-          <ul className="divide-y divide-line-soft sm:hidden">
+          <ul className="divide-y divide-line-soft lg:hidden">
             {assets.map((asset) => (
               <li key={asset.id} className="px-4 py-3">
                 <div className="flex items-start justify-between gap-3">
@@ -179,7 +179,7 @@ function AssetsPageContent() {
             ))}
           </ul>
 
-          <div className="hidden overflow-x-auto sm:block">
+          <div className="hidden overflow-x-auto lg:block">
           <table className="w-full border-collapse text-start">
             <thead>
               <tr className="border-b border-line bg-surface-sunken/60">

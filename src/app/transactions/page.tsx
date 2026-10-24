@@ -70,14 +70,14 @@ function TransactionActions({
       <button
         type="button"
         onClick={() => onEdit(tx)}
-        className="min-h-11 rounded-md border border-line px-3 text-[11.5px] font-semibold text-ink-muted transition-colors hover:text-ink sm:min-h-0 sm:px-2 sm:py-0.5 sm:text-[10.5px]"
+        className="min-h-11 rounded-md border border-line px-3 text-[11.5px] font-semibold text-ink-muted transition-colors hover:text-ink lg:min-h-0 lg:px-2 lg:py-0.5 lg:text-[10.5px]"
       >
         {t("tx.editAction")}
       </button>
       <button
         type="button"
         onClick={() => onDelete(tx)}
-        className="min-h-11 rounded-md border border-negative-line px-3 text-[11.5px] font-semibold text-negative sm:min-h-0 sm:px-2 sm:py-0.5 sm:text-[10.5px]"
+        className="min-h-11 rounded-md border border-negative-line px-3 text-[11.5px] font-semibold text-negative lg:min-h-0 lg:px-2 lg:py-0.5 lg:text-[10.5px]"
       >
         {t("tx.deleteAction")}
       </button>
@@ -93,12 +93,16 @@ function TransactionMeta({ tx }: { tx: TransactionApiDto }) {
       <div><dt className="text-ink-faint">asset_id</dt><dd className="numeric text-ink-muted">{tx.assetId}</dd></div>
       <div><dt className="text-ink-faint">to_asset_id</dt><dd className="numeric text-ink-muted">{tx.toAssetId === null ? "—" : `${tx.toAssetId}${tx.toAssetName ? ` (${tx.toAssetName})` : ""}`}</dd></div>
       <div><dt className="text-ink-faint">group_id</dt><dd className="numeric text-ink-muted">{dash(tx.groupId)}</dd></div>
+      <div><dt className="text-ink-faint">monetary_amount</dt><dd className="numeric text-ink-muted">{amountText(tx)}</dd></div>
+      <div><dt className="text-ink-faint">price_per_unit</dt><dd className="numeric text-ink-muted">{priceText(tx)}</dd></div>
+      <div><dt className="text-ink-faint">fee</dt><dd className="numeric text-ink-muted">{feeText(tx)}</dd></div>
       <div><dt className="text-ink-faint">price_currency</dt><dd className="text-ink-muted">{dash(tx.priceCurrency)}</dd></div>
       <div><dt className="text-ink-faint">fee_currency</dt><dd className="text-ink-muted">{dash(tx.feeCurrency)}</dd></div>
       <div><dt className="text-ink-faint">is_external</dt><dd className="text-ink-muted">{tx.isExternal === null ? "—" : tx.isExternal ? t("tx.yes") : t("tx.no")}</dd></div>
       <div><dt className="text-ink-faint">quantity (stored)</dt><dd className="numeric text-ink-muted">{dash(tx.quantity)}</dd></div>
       <div><dt className="text-ink-faint">quantity_kind</dt><dd className="text-ink-muted">{dash(tx.quantityKind)}</dd></div>
       <div className="col-span-2"><dt className="text-ink-faint">transaction_date</dt><dd className="numeric text-ink-muted">{dateText(tx)}</dd></div>
+      <div className="col-span-2"><dt className="text-ink-faint">notes</dt><dd className="text-ink-muted">{dash(tx.notes)}</dd></div>
     </dl>
   );
 }
@@ -249,7 +253,7 @@ function TransactionsPageContent() {
       ) : (
         <>
           {/* Phones: one card per transaction instead of a 1100px-wide table. */}
-          <ul className="divide-y divide-line-soft sm:hidden">
+          <ul className="divide-y divide-line-soft lg:hidden">
             {rows.map((tx) => {
               const isOpen = expanded.has(tx.id);
               return (
@@ -311,7 +315,7 @@ function TransactionsPageContent() {
             })}
           </ul>
 
-          <div className="hidden overflow-x-auto sm:block">
+          <div className="hidden overflow-x-auto lg:block">
           <table className="w-full min-w-[1100px] border-collapse text-start">
             <thead>
               <tr className="border-b border-line bg-surface-sunken/60">

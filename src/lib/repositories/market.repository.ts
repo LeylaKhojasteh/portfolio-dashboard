@@ -41,9 +41,10 @@ export const marketRepository = {
   /**
    * Full dated rate series in chronological order, for historical conversion.
    * Capped at the most recent `limit` rows so the series cannot grow without
-   * bound; 1000 daily points covers well beyond the 1Y chart range.
+   * bound; 5000 daily points covers decades, so old transactions never lose
+   * their historical rate merely because the table grew.
    */
-  async getAllMarketIndicators(limit = 1000): Promise<MarketIndicatorDto[]> {
+  async getAllMarketIndicators(limit = 5000): Promise<MarketIndicatorDto[]> {
     return cachedServer(`markets:all:${limit}`, async () => {
       const indicators = await prisma.market_indicators.findMany({
         orderBy: { indicator_date: "desc" },
