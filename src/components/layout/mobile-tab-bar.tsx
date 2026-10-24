@@ -35,8 +35,8 @@ export function MobileTabBar() {
                 href={item.href}
                 aria-current={isActive ? "page" : undefined}
                 className={cx(
-                  "group relative flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-lg px-1 pt-2 pb-1.5 text-[10px] leading-none font-medium transition-[color,transform] duration-200 active:scale-[0.94]",
-                  isActive ? "text-accent-deep" : "text-ink-faint hover:text-ink-soft",
+                  "group relative flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-lg px-1 pt-2 pb-1.5 text-[10px] leading-none font-medium transition-[color,background-color,transform] duration-200 active:scale-[0.94]",
+                  isActive ? "bg-accent-deep text-white shadow-raised" : "text-ink-faint hover:text-ink-soft",
                 )}
               >
                 <span
