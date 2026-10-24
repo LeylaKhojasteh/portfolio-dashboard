@@ -28,6 +28,81 @@ function dash(value: string | number | null | undefined): string {
   return String(value);
 }
 
+function dateText(tx: TransactionApiDto): string {
+  return tx.transactionDate ? tx.transactionDate.slice(0, 19).replace("T", " ") : "—";
+}
+
+function amountText(tx: TransactionApiDto): string {
+  if (tx.monetaryAmount === null) return "—";
+  const currency = tx.priceCurrency ?? "";
+  const digits = currency === "TOMAN" ? 0 : 2;
+  return `${formatNumber(Number(tx.monetaryAmount), { digits })}${currency ? ` ${currency}` : ""}`;
+}
+
+function priceText(tx: TransactionApiDto): string {
+  if (tx.pricePerUnit === null) return "—";
+  return `${tx.pricePerUnit}${tx.priceCurrency ? ` ${tx.priceCurrency}` : ""}`;
+}
+
+function feeText(tx: TransactionApiDto): string {
+  if (tx.fee === null) return "—";
+  return `${tx.fee}${tx.feeCurrency ? ` ${tx.feeCurrency}` : ""}`;
+}
+
+function locationsText(tx: TransactionApiDto): string {
+  return tx.fromLocation || tx.toLocation
+    ? `${dash(tx.fromLocation)} → ${dash(tx.toLocation)}`
+    : "—";
+}
+
+function TransactionActions({
+  tx,
+  onEdit,
+  onDelete,
+}: {
+  tx: TransactionApiDto;
+  onEdit: (tx: TransactionApiDto) => void;
+  onDelete: (tx: TransactionApiDto) => void;
+}) {
+  const t = useTranslate();
+  return (
+    <div className="flex justify-end gap-2">
+      <button
+        type="button"
+        onClick={() => onEdit(tx)}
+        className="min-h-11 rounded-md border border-line px-3 text-[11.5px] font-semibold text-ink-muted transition-colors hover:text-ink sm:min-h-0 sm:px-2 sm:py-0.5 sm:text-[10.5px]"
+      >
+        {t("tx.editAction")}
+      </button>
+      <button
+        type="button"
+        onClick={() => onDelete(tx)}
+        className="min-h-11 rounded-md border border-negative-line px-3 text-[11.5px] font-semibold text-negative sm:min-h-0 sm:px-2 sm:py-0.5 sm:text-[10.5px]"
+      >
+        {t("tx.deleteAction")}
+      </button>
+    </div>
+  );
+}
+
+function TransactionMeta({ tx }: { tx: TransactionApiDto }) {
+  const t = useTranslate();
+  return (
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-[10.5px] sm:grid-cols-4">
+      <div><dt className="text-ink-faint">ID</dt><dd className="numeric text-ink-muted">{tx.id}</dd></div>
+      <div><dt className="text-ink-faint">asset_id</dt><dd className="numeric text-ink-muted">{tx.assetId}</dd></div>
+      <div><dt className="text-ink-faint">to_asset_id</dt><dd className="numeric text-ink-muted">{tx.toAssetId === null ? "—" : `${tx.toAssetId}${tx.toAssetName ? ` (${tx.toAssetName})` : ""}`}</dd></div>
+      <div><dt className="text-ink-faint">group_id</dt><dd className="numeric text-ink-muted">{dash(tx.groupId)}</dd></div>
+      <div><dt className="text-ink-faint">price_currency</dt><dd className="text-ink-muted">{dash(tx.priceCurrency)}</dd></div>
+      <div><dt className="text-ink-faint">fee_currency</dt><dd className="text-ink-muted">{dash(tx.feeCurrency)}</dd></div>
+      <div><dt className="text-ink-faint">is_external</dt><dd className="text-ink-muted">{tx.isExternal === null ? "—" : tx.isExternal ? t("tx.yes") : t("tx.no")}</dd></div>
+      <div><dt className="text-ink-faint">quantity (stored)</dt><dd className="numeric text-ink-muted">{dash(tx.quantity)}</dd></div>
+      <div><dt className="text-ink-faint">quantity_kind</dt><dd className="text-ink-muted">{dash(tx.quantityKind)}</dd></div>
+      <div className="col-span-2"><dt className="text-ink-faint">transaction_date</dt><dd className="numeric text-ink-muted">{dateText(tx)}</dd></div>
+    </dl>
+  );
+}
+
 function TransactionsPageContent() {
   const t = useTranslate();
   const { locale } = useLocale();
@@ -172,7 +247,71 @@ function TransactionsPageContent() {
       ) : rows.length === 0 ? (
         <div className="flex items-center justify-center px-4 py-10 text-[11px] text-ink-muted">{"No data"}</div>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+          {/* Phones: one card per transaction instead of a 1100px-wide table. */}
+          <ul className="divide-y divide-line-soft sm:hidden">
+            {rows.map((tx) => {
+              const isOpen = expanded.has(tx.id);
+              return (
+                <li key={tx.id}>
+                  <div className="flex items-start gap-3 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-[12.5px] font-semibold text-ink">
+                          {tx.assetDisplayName}
+                        </span>
+                        <span className="rounded-full border border-line bg-surface-sunken px-2 py-0.5 text-[10px] font-medium text-ink-muted">
+                          {typeLabel(tx.transactionType)}
+                        </span>
+                      </div>
+                      <p className="numeric mt-1 text-[10.5px] text-ink-faint">{dateText(tx)}</p>
+                      <p className="numeric mt-2 text-[13px] font-semibold text-ink">{amountText(tx)}</p>
+                      <p className="mt-0.5 text-[10.5px] text-ink-muted">
+                        {tx.units === null ? null : (
+                          <span className="numeric">
+                            {t("tx.units")}: {tx.units} ·{" "}
+                          </span>
+                        )}
+                        <span>{locationsText(tx)}</span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleExpanded(tx.id)}
+                      aria-expanded={isOpen}
+                      aria-label={t("tx.details")}
+                      className="flex size-10 shrink-0 items-center justify-center rounded-md border border-line text-ink-muted transition-colors hover:text-ink"
+                    >
+                      <ChevronDown
+                        className={cx("size-4 transition-transform", isOpen && "rotate-180")}
+                        strokeWidth={2.2}
+                      />
+                    </button>
+                  </div>
+                  {isOpen ? (
+                    <div className="border-t border-line-soft bg-surface-sunken/40 px-4 py-3">
+                      <TransactionMeta tx={tx} />
+                      <div className="mt-3">
+                        <TransactionActions
+                          tx={tx}
+                          onEdit={(row) => {
+                            setEditing(row);
+                            setFormOpen(true);
+                          }}
+                          onDelete={(row) => {
+                            setDeleteError(null);
+                            setDeleting(row);
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[1100px] border-collapse text-start">
             <thead>
               <tr className="border-b border-line bg-surface-sunken/60">
@@ -191,11 +330,6 @@ function TransactionsPageContent() {
             </thead>
             <tbody>
               {rows.map((tx) => {
-                const amountCurrency = tx.priceCurrency ?? "";
-                const priceCurrency = tx.priceCurrency ?? "";
-                const feeCurrency = tx.feeCurrency ?? (tx.fee !== null ? "USD" : "");
-                const locations =
-                  tx.fromLocation || tx.toLocation ? `${dash(tx.fromLocation)} → ${dash(tx.toLocation)}` : "—";
                 const isOpen = expanded.has(tx.id);
                 return (
                   <Fragment key={tx.id}>
@@ -212,66 +346,42 @@ function TransactionsPageContent() {
                         </button>
                       </td>
                       <td className="numeric px-3 py-2 text-[11px] whitespace-nowrap text-ink-muted">
-                        {tx.transactionDate ? tx.transactionDate.slice(0, 19).replace("T", " ") : "—"}
+                        {dateText(tx)}
                       </td>
                       <td className="px-3 py-2 text-[11px] font-medium whitespace-nowrap text-ink">{tx.assetDisplayName}</td>
                       <td className="px-3 py-2 text-[11px] whitespace-nowrap text-ink-muted">{typeLabel(tx.transactionType)}</td>
                       <td className="numeric px-3 py-2 text-end text-[11px] whitespace-nowrap text-ink">
-                        {tx.monetaryAmount === null
-                          ? "—"
-                          : `${formatNumber(Number(tx.monetaryAmount), { digits: amountCurrency === "TOMAN" ? 0 : 2 })}${amountCurrency ? ` ${amountCurrency}` : ""}`}
+                        {amountText(tx)}
                       </td>
                       <td className="numeric px-3 py-2 text-end text-[11px] whitespace-nowrap text-ink-muted">
-                        {tx.pricePerUnit === null ? "—" : `${tx.pricePerUnit}${priceCurrency ? ` ${priceCurrency}` : ""}`}
+                        {priceText(tx)}
                       </td>
                       <td className="numeric px-3 py-2 text-end text-[11px] whitespace-nowrap text-ink">{dash(tx.units)}</td>
                       <td className="numeric px-3 py-2 text-end text-[11px] whitespace-nowrap text-ink-muted">
-                        {tx.fee === null ? "—" : `${tx.fee}${feeCurrency ? ` ${feeCurrency}` : ""}`}
+                        {feeText(tx)}
                       </td>
-                      <td className="px-3 py-2 text-[11px] whitespace-nowrap text-ink-muted">{locations}</td>
+                      <td className="px-3 py-2 text-[11px] whitespace-nowrap text-ink-muted">{locationsText(tx)}</td>
                       <td className="max-w-[220px] truncate px-3 py-2 text-[11px] text-ink-muted" title={tx.notes ?? undefined}>
                         {dash(tx.notes)}
                       </td>
                       <td className="px-3 py-2 text-end whitespace-nowrap">
-                        <div className="flex justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditing(tx);
-                              setFormOpen(true);
-                            }}
-                            className="rounded border border-line px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted hover:text-ink"
-                          >
-                            {t("tx.editAction")}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeleteError(null);
-                              setDeleting(tx);
-                            }}
-                            className="rounded border border-negative-line px-2 py-0.5 text-[10.5px] font-semibold text-negative"
-                          >
-                            {t("tx.deleteAction")}
-                          </button>
-                        </div>
+                        <TransactionActions
+                          tx={tx}
+                          onEdit={(row) => {
+                            setEditing(row);
+                            setFormOpen(true);
+                          }}
+                          onDelete={(row) => {
+                            setDeleteError(null);
+                            setDeleting(row);
+                          }}
+                        />
                       </td>
                     </tr>
                     {isOpen ? (
                       <tr key={`${tx.id}-details`} className="border-b border-line-soft bg-surface-sunken/40">
                         <td colSpan={11} className="px-4 py-2">
-                          <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-[10.5px] sm:grid-cols-4">
-                            <div><dt className="text-ink-faint">ID</dt><dd className="numeric text-ink-muted">{tx.id}</dd></div>
-                            <div><dt className="text-ink-faint">asset_id</dt><dd className="numeric text-ink-muted">{tx.assetId}</dd></div>
-                            <div><dt className="text-ink-faint">to_asset_id</dt><dd className="numeric text-ink-muted">{tx.toAssetId === null ? "—" : `${tx.toAssetId}${tx.toAssetName ? ` (${tx.toAssetName})` : ""}`}</dd></div>
-                            <div><dt className="text-ink-faint">group_id</dt><dd className="numeric text-ink-muted">{dash(tx.groupId)}</dd></div>
-                            <div><dt className="text-ink-faint">price_currency</dt><dd className="text-ink-muted">{dash(tx.priceCurrency)}</dd></div>
-                            <div><dt className="text-ink-faint">fee_currency</dt><dd className="text-ink-muted">{dash(tx.feeCurrency)}</dd></div>
-                            <div><dt className="text-ink-faint">is_external</dt><dd className="text-ink-muted">{tx.isExternal === null ? "—" : tx.isExternal ? t("tx.yes") : t("tx.no")}</dd></div>
-                            <div><dt className="text-ink-faint">quantity (stored)</dt><dd className="numeric text-ink-muted">{dash(tx.quantity)}</dd></div>
-                            <div><dt className="text-ink-faint">quantity_kind</dt><dd className="text-ink-muted">{dash(tx.quantityKind)}</dd></div>
-                            <div className="col-span-2"><dt className="text-ink-faint">transaction_date</dt><dd className="numeric text-ink-muted">{tx.transactionDate ? tx.transactionDate.slice(0, 19).replace("T", " ") : "—"}</dd></div>
-                          </dl>
+                          <TransactionMeta tx={tx} />
                         </td>
                       </tr>
                     ) : null}
@@ -280,7 +390,8 @@ function TransactionsPageContent() {
               })}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       {formOpen && selectedId !== null ? (

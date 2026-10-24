@@ -1,16 +1,26 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { PaletteKey } from "@/lib/chart-theme";
 import { useDashboardPreferences } from "@/components/layout/dashboard-preferences";
 import { usePortfolio } from "@/components/layout/portfolio-provider";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { formatNumber, formatUsdInCurrency } from "@/lib/format";
-import { AllocationDonutChart } from "@/components/charts/allocation-donut-chart";
 import { AssetIcon } from "@/components/ui/asset-icon";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useEffect, useState } from "react";
 import { getAllocation, type AllocationSliceApiDto as Slice } from "@/lib/api-client/allocation";
 import { PortfolioEmptyNotice, RetryNotice } from "@/components/dashboard/portfolio-state";
+
+const AllocationDonutChart = dynamic(
+  () => import("@/components/charts/allocation-donut-chart").then((mod) => mod.AllocationDonutChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="mx-auto h-[132px] w-full max-w-[248px] animate-pulse rounded-full bg-surface-sunken/40" />
+    ),
+  },
+);
 
 /** Row 2 right — donut of weights plus a colour-matched, column-aligned legend. */
 export function AllocationDonutCard() {

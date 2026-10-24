@@ -3,18 +3,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Currency, DateRange } from "@/types";
 import { DashboardPreferencesProvider } from "@/components/layout/dashboard-preferences";
-import { LocaleProvider, useTranslate } from "@/components/layout/locale-provider";
+import { LocaleProvider } from "@/components/layout/locale-provider";
 import { PortfolioProvider, usePortfolio } from "@/components/layout/portfolio-provider";
 import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
 import { Sidebar } from "@/components/layout/sidebar";
 import { TopBar } from "@/components/layout/top-bar";
 import { getPortfolioSummary } from "@/lib/api-client/portfolio";
-import LogoLoader from "@/components/loaders/LogoLoader";
-
-/** The app canvas color, so the initial loader matches the page background. */
-const CANVAS_COLOR = "#efe7d4";
-/** Give up waiting for essential data after this long and show the UI anyway. */
-const INITIAL_LOADER_TIMEOUT_MS = 12_000;
 
 /** Wraps the frame in the locale provider, which owns `dir` and `lang`. */
 export function DashboardShell({ children }: { children: ReactNode }) {
@@ -33,8 +27,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
  * bar and the toolbar collapses to a single scrollable control strip.
  */
 function DashboardFrame({ children }: { children: ReactNode }) {
-  const t = useTranslate();
-  const { selectedId, loading: portfoliosLoading, errorKind } = usePortfolio();
+  const { selectedId } = usePortfolio();
   const [isSidebarHovered, setIsSidebarHovered] = useState(false);
   const [currency, setCurrency] = useState<Currency>("USD");
   const [dateRange, setDateRange] = useState<DateRange>("6M");
@@ -87,27 +80,6 @@ function DashboardFrame({ children }: { children: ReactNode }) {
   // and never re-convert a total with a different rate.
   const usdToTomanRate = summaryMatches ? summary.usdToTomanRate : null;
 
-  // Essential readiness: the portfolio selection resolved AND (an error, an
-  // empty list, or the selected portfolio's summary) is known. Optional data
-  // (quotes, analytics, individual cards) does NOT gate the loader.
-  const essentialReady =
-    !portfoliosLoading && (errorKind !== null || selectedId === null || summaryMatches);
-
-  // The full-screen loader runs once per app initialization and never restarts
-  // for card fetches, filters, currency toggles, mutations or navigation.
-  const [initDone, setInitDone] = useState(false);
-  useEffect(() => {
-    if (initDone) return;
-    if (essentialReady) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setInitDone(true);
-      return;
-    }
-    // Bounded recovery: never keep the user stuck on the loader.
-    const timer = window.setTimeout(() => setInitDone(true), INITIAL_LOADER_TIMEOUT_MS);
-    return () => window.clearTimeout(timer);
-  }, [essentialReady, initDone]);
-
   return (
     <DashboardPreferencesProvider
       value={{
@@ -121,11 +93,9 @@ function DashboardFrame({ children }: { children: ReactNode }) {
         rateAgeDays,
       }}
     >
-      <div
-        aria-hidden={!initDone || undefined}
-        {...(!initDone ? { inert: true } : {})}
-      >
-        <div className="flex min-h-dvh bg-canvas">
+      {/* The shell paints immediately; each card owns its own skeleton/error
+          state instead of blocking the whole app behind a full-screen loader. */}
+      <div className="flex min-h-dvh bg-canvas">
         <div
           className="sticky top-0 z-40 hidden h-dvh w-[72px] shrink-0 self-start lg:block"
         >
@@ -150,13 +120,9 @@ function DashboardFrame({ children }: { children: ReactNode }) {
             <div className="mx-auto flex w-full max-w-[1720px] flex-col gap-3">{children}</div>
           </main>
         </div>
-        </div>
       </div>
 
       <MobileTabBar />
-
-      {/* One centered, full-screen loader for the initial dashboard init. */}
-      <LogoLoader loading={!initDone} background={CANVAS_COLOR} label={t("auth.loading")} />
     </DashboardPreferencesProvider>
   );
 }

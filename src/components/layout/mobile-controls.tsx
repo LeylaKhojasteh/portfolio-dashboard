@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, SlidersHorizontal, X, LogIn } from "lucide-react";
 import type { Currency, DateRange } from "@/types";
@@ -40,6 +40,7 @@ export function MobileControls({
   const { locale, setLocale } = useLocale();
   const { identity, loading: identityLoading } = useAccountIdentity();
   const [isOpen, setIsOpen] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   const rangeOptions = DATE_RANGE_OPTIONS.map((option) => ({
     value: option.value,
@@ -49,15 +50,53 @@ export function MobileControls({
 
   useEffect(() => {
     if (!isOpen) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setIsOpen(false);
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const sheet = sheetRef.current;
+
+    function focusable(): HTMLElement[] {
+      if (!sheet) return [];
+      return Array.from(
+        sheet.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((element) => element.getClientRects().length > 0);
     }
+
+    const frame = requestAnimationFrame(() => {
+      (focusable()[0] ?? sheet)?.focus();
+    });
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const items = focusable();
+      if (items.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
     document.addEventListener("keydown", onKeyDown);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
     };
   }, [isOpen]);
 
@@ -89,6 +128,8 @@ export function MobileControls({
               />
 
               <div
+                ref={sheetRef}
+                tabIndex={-1}
                 role="dialog"
                 aria-modal="true"
                 aria-label={t("topbar.display")}

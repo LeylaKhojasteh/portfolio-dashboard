@@ -138,12 +138,48 @@ function AssetsPageContent() {
       ) : assets.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-[11px] text-ink-muted">
           <span>{t("assets.empty")}</span>
-          <button type="button" onClick={() => setAdding(true)} className="rounded border border-accent-line bg-accent-soft px-2.5 py-1 text-[10.5px] font-semibold text-accent-deep">
+          <button type="button" onClick={() => setAdding(true)} className="min-h-11 rounded-md border border-accent-line bg-accent-soft px-3 text-[11.5px] font-semibold text-accent-deep">
             {t("assetForm.add")}
           </button>
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+          {/* Phones: a readable card per asset instead of a six-column scroll. */}
+          <ul className="divide-y divide-line-soft sm:hidden">
+            {assets.map((asset) => (
+              <li key={asset.id} className="px-4 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-[12.5px] font-semibold text-ink">{asset.displayName}</p>
+                    <p className="mt-0.5 truncate text-[10.5px] text-ink-faint">{asset.location || "—"}</p>
+                  </div>
+                  <div className="shrink-0 text-end">
+                    <p className="numeric text-[13px] font-semibold text-ink">{money(asset.value)}</p>
+                    <p className="text-[10px] text-ink-faint">
+                      {asset.allocation === null ? "—" : `${formatNumber(asset.allocation, { digits: 1 })}%`}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-2 flex items-end justify-between gap-3">
+                  <div className="min-w-0 text-[10.5px] text-ink-muted">
+                    <p className="numeric">
+                      {formatMoneyOrDash(asset.nativeValue, asset.nativeCurrency, { compact: true })}
+                    </p>
+                    <p className="mt-0.5">{renderQuote(asset)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setValuing(asset)}
+                    className="min-h-11 shrink-0 rounded-md border border-line px-3 text-[11.5px] font-semibold text-ink-muted transition-colors hover:text-ink"
+                  >
+                    {t("assetForm.openRecord")}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          <div className="hidden overflow-x-auto sm:block">
           <table className="w-full border-collapse text-start">
             <thead>
               <tr className="border-b border-line bg-surface-sunken/60">
@@ -174,7 +210,7 @@ function AssetsPageContent() {
                     <button
                       type="button"
                       onClick={() => setValuing(asset)}
-                      className="rounded border border-line px-2 py-0.5 text-[10.5px] font-semibold text-ink-muted hover:text-ink"
+                      className="min-h-8 rounded-md border border-line px-2.5 text-[10.5px] font-semibold text-ink-muted transition-colors hover:text-ink"
                     >
                       {t("assetForm.openRecord")}
                     </button>
@@ -183,7 +219,8 @@ function AssetsPageContent() {
               ))}
             </tbody>
           </table>
-        </div>
+          </div>
+        </>
       )}
 
       {adding && selectedId !== null ? (

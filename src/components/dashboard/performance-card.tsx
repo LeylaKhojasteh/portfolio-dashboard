@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useEffect } from "react";
+import dynamic from "next/dynamic";
 import type { PerformanceMode } from "@/types";
 import { cx } from "@/lib/cx";
 import { CHART_TOKENS } from "@/lib/chart-theme";
@@ -16,11 +17,22 @@ import { useDashboardPreferences } from "@/components/layout/dashboard-preferenc
 import { usePortfolio } from "@/components/layout/portfolio-provider";
 import { PortfolioEmptyNotice, RetryNotice } from "@/components/dashboard/portfolio-state";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
-import { PortfolioGrowthChart } from "@/components/charts/portfolio-growth-chart";
 import { Card, CardHeader } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { getPerformance } from "@/lib/api-client/performance";
 import type { PerformanceApiResponse } from "@/lib/api-client/performance";
+
+// Recharts is the heaviest client dependency; load the chart in its own chunk
+// so the mobile shell and KPIs paint without waiting for it.
+const PortfolioGrowthChart = dynamic(
+  () => import("@/components/charts/portfolio-growth-chart").then((mod) => mod.PortfolioGrowthChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[212px] w-full animate-pulse rounded-lg bg-surface-sunken/40 sm:h-[248px] lg:h-[300px]" />
+    ),
+  },
+);
 
 function signedPercent(value: number): string {
   const sign = value > 0 ? "+" : value < 0 ? "−" : "";

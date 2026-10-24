@@ -3,12 +3,20 @@
 import { useDashboardPreferences } from "@/components/layout/dashboard-preferences";
 import { usePortfolio } from "@/components/layout/portfolio-provider";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
-import { AllocationBarChart } from "@/components/charts/allocation-bar-chart";
+import dynamic from "next/dynamic";
 import { AllocationStackBar } from "@/components/charts/allocation-stack-bar";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useEffect, useState } from "react";
 import { getAllocation, type AllocationSliceApiDto as Slice } from "@/lib/api-client/allocation";
 import { PortfolioEmptyNotice, RetryNotice } from "@/components/dashboard/portfolio-state";
+
+const AllocationBarChart = dynamic(
+  () => import("@/components/charts/allocation-bar-chart").then((mod) => mod.AllocationBarChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-[290px] w-full animate-pulse rounded-lg bg-surface-sunken/40" />,
+  },
+);
 
 /** Row 3 left — stacked share strip above the ranked horizontal bars. */
 export function AllocationCard() {
