@@ -57,9 +57,9 @@ export function AssetsCard() {
 
   function renderChange(asset: AssetRow) {
     const change = changeFor(asset);
-    if (change === null) return <span className="text-ink-faint">—</span>;
+    if (change === null) return <span className="text-[11px] text-ink-faint">—</span>;
     return (
-      <span className={change >= 0 ? "text-positive" : "text-negative"}>
+      <span className={`numeric text-[11px] leading-tight ${change >= 0 ? "text-positive" : "text-negative"}`}>
         {change >= 0 ? "+" : ""}{change.toFixed(2)}%
       </span>
     );
