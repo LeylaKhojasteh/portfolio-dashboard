@@ -10,6 +10,8 @@ export interface Quote {
   symbol: string;
   provider: string;
   price: number;
+  /** Percent change over the provider's 24h window; null when unavailable. */
+  change24h: number | null;
   currency: string;
   unit: string;
   source: string;
@@ -33,17 +35,17 @@ export async function fetchQuotes(
   if (instruments.length === 0) return { quotes: [], failures: [] };
 
   const ids = instruments.map((i) => i.providerId).join(",");
-  const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_last_updated_at=true`;
+  const url = `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=usd&include_last_updated_at=true&include_24hr_change=true`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  let payload: Record<string, { usd?: unknown; last_updated_at?: unknown }>;
+  let payload: Record<string, { usd?: unknown; last_updated_at?: unknown; usd_24h_change?: unknown }>;
   try {
     const response = await fetchImpl(url, { signal: controller.signal, headers: { accept: "application/json" } });
     if (!response.ok) {
       return { quotes: [], failures: instruments.map((i) => ({ instrumentId: i.slug, reason: `provider_http_${response.status}` })) };
     }
-    payload = (await response.json()) as Record<string, { usd?: unknown; last_updated_at?: unknown }>;
+    payload = (await response.json()) as Record<string, { usd?: unknown; last_updated_at?: unknown; usd_24h_change?: unknown }>;
   } catch (error) {
     const reason = (error as { name?: string })?.name === "AbortError" ? "provider_timeout" : "provider_unreachable";
     return { quotes: [], failures: instruments.map((i) => ({ instrumentId: i.slug, reason })) };
@@ -65,11 +67,14 @@ export async function fetchQuotes(
       typeof row?.last_updated_at === "number" && Number.isFinite(row.last_updated_at)
         ? new Date(row.last_updated_at * 1000).toISOString()
         : null;
+    const rawChange = row?.usd_24h_change;
+    const change24h = typeof rawChange === "number" && Number.isFinite(rawChange) ? rawChange : null;
     quotes.push({
       instrumentId: instrument.slug,
       symbol: instrument.symbol,
       provider: instrument.provider,
       price,
+      change24h,
       currency: instrument.quoteCurrency,
       unit: instrument.unit,
       source: "coingecko:/simple/price",

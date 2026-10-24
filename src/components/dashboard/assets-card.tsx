@@ -6,8 +6,10 @@ import { usePortfolio } from "@/components/layout/portfolio-provider";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { AssetIcon } from "@/components/ui/asset-icon";
 import { Card, CardHeader } from "@/components/ui/card";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getAssets, type AssetApiDto } from "@/lib/api-client/assets";
+import { useLiveQuotes } from "@/lib/use-live-quotes";
+import { slugForAssetName } from "@/lib/quotes/instruments";
 import { PortfolioEmptyNotice, RetryNotice } from "@/components/dashboard/portfolio-state";
 import type { PaletteKey } from "@/lib/chart-theme";
 
@@ -28,6 +30,40 @@ export function AssetsCard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+
+  // Same explicit mapping rules as the Assets page: an explicit Binance symbol
+  // wins, otherwise only curated names resolve to a quote.
+  const quoteRefs = useMemo(() => {
+    const symbols = new Set<string>();
+    const slugs = new Set<string>();
+    for (const asset of assets) {
+      if (asset.quoteSymbol) symbols.add(asset.quoteSymbol);
+      else {
+        const slug = slugForAssetName(asset.name);
+        if (slug) slugs.add(slug);
+      }
+    }
+    return { slugs: [...slugs].sort(), symbols: [...symbols].sort() };
+  }, [assets]);
+  // Shared store: the KPI and Assets page use the same poller, so the union of
+  // demanded instruments is fetched once.
+  const { quotes } = useLiveQuotes(quoteRefs.slugs, quoteRefs.symbols);
+
+  function changeFor(asset: AssetRow): number | null {
+    const key = asset.quoteSymbol ?? slugForAssetName(asset.name);
+    const live = key ? quotes[key]?.change24h : null;
+    return live ?? asset.change24h;
+  }
+
+  function renderChange(asset: AssetRow) {
+    const change = changeFor(asset);
+    if (change === null) return <span className="text-ink-faint">—</span>;
+    return (
+      <span className={change >= 0 ? "text-positive" : "text-negative"}>
+        {change >= 0 ? "+" : ""}{change.toFixed(2)}%
+      </span>
+    );
+  }
 
   useEffect(() => {
     if (selectedId === null) return;
@@ -129,13 +165,7 @@ export function AssetsCard() {
                 {money(asset.value)}
               </span>
               <span className="mt-1 flex items-center justify-end">
-                {asset.change24h !== null ? (
-                  <span className={asset.change24h >= 0 ? "text-positive" : "text-negative"}>
-                    {asset.change24h >= 0 ? "+" : ""}{asset.change24h.toFixed(2)}%
-                  </span>
-                ) : (
-                  <span className="text-ink-faint">—</span>
-                )}
+                {renderChange(asset)}
               </span>
             </span>
           </li>
@@ -147,19 +177,19 @@ export function AssetsCard() {
         <table className="w-full min-w-[400px] border-collapse text-start">
           <thead>
             <tr className="border-b border-line bg-surface-sunken/60">
-              <th scope="col" className="th-eyebrow w-[28%] px-4 py-1 text-start">
+              <th scope="col" className="th-eyebrow w-[27%] px-4 py-1 text-start">
                 {t("assets.colAsset")}
               </th>
-              <th scope="col" className="th-eyebrow w-[18%] px-2 py-1 text-start">
+              <th scope="col" className="th-eyebrow w-[16%] px-2 py-1 text-start">
                 {t("assets.colLocation")}
               </th>
-              <th scope="col" className="th-eyebrow w-[11%] px-2 py-1 text-end">
+              <th scope="col" className="th-eyebrow w-[16%] px-2 py-1 text-end">
                 {t("assets.col24h")}
               </th>
-              <th scope="col" className="th-eyebrow w-[21%] px-2 py-1 text-end">
+              <th scope="col" className="th-eyebrow w-[20%] px-2 py-1 text-end">
                 {t("assets.colCurrent")}
               </th>
-              <th scope="col" className="th-eyebrow w-[22%] px-4 py-1 text-end">
+              <th scope="col" className="th-eyebrow w-[21%] px-4 py-1 text-end">
                 {t("assets.colNative")}
               </th>
             </tr>
@@ -181,15 +211,7 @@ export function AssetsCard() {
                 <td className="truncate px-2 py-[3px] text-[11px] text-ink-muted" title={asset.location || undefined}>
                   {asset.location || "—"}
                 </td>
-                <td className="px-2 py-[3px] text-end">
-                  {asset.change24h !== null ? (
-                    <span className={asset.change24h >= 0 ? "text-positive" : "text-negative"}>
-                      {asset.change24h >= 0 ? "+" : ""}{asset.change24h.toFixed(2)}%
-                    </span>
-                  ) : (
-                    <span className="text-ink-faint">—</span>
-                  )}
-                </td>
+                <td className="px-2 py-[3px] text-end">{renderChange(asset)}</td>
                 <td className="numeric px-2 py-[3px] text-end text-[11px] font-semibold tracking-tight whitespace-nowrap text-ink">
                   {money(asset.value)}
                 </td>

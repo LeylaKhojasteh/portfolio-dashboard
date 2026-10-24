@@ -261,7 +261,7 @@ export const fa: Dictionary = {
     tracked: "{count} دارایی تحت پیگیری",
     colAsset: "دارایی",
     colLocation: "محل",
-    col24h: "۲۴ ساعت",
+    col24h: "قیمت ۲۴ ساعته",
     colCurrent: "ارزش فعلی",
     colNative: "ارزش بومی",
     empty: "هنوز دارایی‌ای نیست.",

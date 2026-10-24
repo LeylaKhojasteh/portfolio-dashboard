@@ -62,7 +62,7 @@ test("quotes: provider parsing keeps valid prices and rejects invalid ones", asy
     ok: true,
     status: 200,
     json: async () => ({
-      bitcoin: { usd: 85520, last_updated_at: 1791321660 },
+      bitcoin: { usd: 85520, last_updated_at: 1791321660, usd_24h_change: -1.25 },
       ethereum: { usd: 0 },
     }),
   });
@@ -73,11 +73,22 @@ test("quotes: provider parsing keeps valid prices and rejects invalid ones", asy
   );
   assert.equal(quotes.length, 1);
   assert.equal(quotes[0].price, 85520);
+  assert.equal(quotes[0].change24h, -1.25);
   assert.equal(quotes[0].currency, "USD");
   assert.equal(quotes[0].unit, "1 BTC");
   assert.ok(quotes[0].observedAt && quotes[0].fetchedAt && quotes[0].observedAt !== quotes[0].fetchedAt);
   assert.equal(failures.length, 1);
   assert.equal(failures[0].instrumentId, "ethereum");
+});
+
+test("quotes: an invalid 24h change is null, never zero", async () => {
+  const mock = async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ bitcoin: { usd: 100, usd_24h_change: "n/a" } }),
+  });
+  const { quotes } = await fetchQuotes([resolveInstrument("bitcoin")], mock);
+  assert.equal(quotes[0].change24h, null);
 });
 
 test("quotes: a provider error yields failures, never a zero price", async () => {
@@ -117,8 +128,8 @@ test("binance: prices are denominated in USDT with observedAt=null (no invented 
       ok: true,
       status: 200,
       json: async () => [
-        { symbol: "BTCUSDT", price: "85000.10" },
-        { symbol: "SUIUSDT", price: "2.3400" },
+        { symbol: "BTCUSDT", lastPrice: "85000.10", priceChangePercent: "-1.20" },
+        { symbol: "SUIUSDT", lastPrice: "2.3400", priceChangePercent: "3.50" },
       ],
     };
   };
@@ -127,9 +138,10 @@ test("binance: prices are denominated in USDT with observedAt=null (no invented 
   const btc = quotes.find((q) => q.instrumentId === "BTCUSDT");
   assert.equal(btc.currency, "USDT");
   assert.equal(btc.unit, "1 BTC");
+  assert.equal(btc.change24h, -1.2);
   assert.equal(btc.observedAt, null);
   assert.ok(btc.fetchedAt);
-  assert.ok(calls[0].includes("ticker/price"));
+  assert.ok(calls[0].includes("ticker/24hr"));
 });
 
 test("binance: the batched request deduplicates symbols", async () => {
@@ -137,7 +149,7 @@ test("binance: the batched request deduplicates symbols", async () => {
   let calls = 0;
   const mock = async () => {
     calls += 1;
-    return { ok: true, status: 200, json: async () => [{ symbol: "BTCUSDT", price: "1" }] };
+    return { ok: true, status: 200, json: async () => [{ symbol: "BTCUSDT", lastPrice: "1" }] };
   };
   await getQuotes({ binanceSymbols: ["BTCUSDT", "BTCUSDT", "btcusdt"] }, mock);
   assert.equal(calls, 1, "one batched call for duplicate symbols");

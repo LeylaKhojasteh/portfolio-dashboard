@@ -6,10 +6,12 @@ implemented source and no secret ever reaches the browser.
 ## Implemented sources
 
 - **CoinGecko** `/simple/price` (no key) for the curated slugs
-  (BTC/ETH/USDT/SUI/TON/TAO), quoted in **USD**, with provider observation time.
-- **Binance** `data-api.binance.vision` `/api/v3/ticker/price` (no key) for
+  (BTC/ETH/USDT/SUI/TON/TAO), quoted in **USD**, with provider observation time
+  and the provider's 24h change (`include_24hr_change=true` → `usd_24h_change`).
+- **Binance** `data-api.binance.vision` `/api/v3/ticker/24hr` (no key) for
   assets with an explicit **Binance spot symbol** (`assets.quote_symbol`, e.g.
-  `BTCUSDT`). Quotes are denominated in **USDT** (not USD); this endpoint supplies
+  `BTCUSDT`). Quotes are denominated in **USDT** (not USD) and carry
+  `lastPrice` plus the provider's `priceChangePercent`; this endpoint supplies
   **no observation timestamp**, so `observedAt = null` and only retrieval time
   (`fetchedAt`) is shown. `exchangeInfo` (`symbolStatus=TRADING`, `SPOT`,
   quote `USDT`) backs the optional instrument search at `/api/instruments`.
@@ -38,10 +40,13 @@ tested and is not claimed.
 
 ## Quote contract
 
-Each quote carries: `instrumentId`, `symbol`, `provider`, `price`, `currency`,
-`unit`, `source`, `observedAt` (provider observation time), `fetchedAt`, `stale`.
-`observedAt` and `fetchedAt` are distinct and are never conflated with recorded
-valuation dates or FX dates.
+Each quote carries: `instrumentId`, `symbol`, `provider`, `price`, `change24h`,
+`currency`, `unit`, `source`, `observedAt` (provider observation time),
+`fetchedAt`, `stale`. `change24h` is a **percentage** of the instrument's own
+price over the provider's 24h window; it is `null` when the provider does not
+supply a usable value. It is never inferred from recorded holdings, which are
+monetary values rather than unit quantities. `observedAt` and `fetchedAt` are
+distinct and are never conflated with recorded valuation dates or FX dates.
 
 ## Freshness policy (documented, not implicit)
 
@@ -80,6 +85,14 @@ price in USD plus the provider observation date, with `stale` / `unavailable`
 status. Unmatched assets show "—"; a failed quote shows "unavailable" (never
 zero). Quoted prices are shown **next to** the recorded valuation, never
 multiplied into it, and the recorded totals/allocation are unchanged.
+
+**Dashboard → Assets card → "24H Price" column**. The same explicit mapping
+drives it (an asset `quote_symbol` wins, otherwise the curated name map). It
+shows the instrument's price change for the last 24h as a signed percentage,
+using the shared quote poller (no extra provider call). Assets without a quote
+mapping, and failed quotes, show "—". This is **market price change**, not the
+24h change of the user's holding value; the recorded holdings remain monetary
+values and are never re-priced by a quote.
 
 
 ## Not done on purpose (no fabrication)

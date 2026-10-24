@@ -263,7 +263,7 @@ export const en = {
     tracked: "{count} holdings tracked",
     colAsset: "Asset",
     colLocation: "Location",
-    col24h: "24H",
+    col24h: "24H Price",
     colCurrent: "Current Value",
     colNative: "Native Value",
     empty: "No assets yet.",

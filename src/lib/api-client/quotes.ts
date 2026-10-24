@@ -3,6 +3,8 @@ export interface QuoteDto {
   symbol: string;
   provider: string;
   price: number;
+  /** Percent change over the provider's 24h window; null when unavailable. */
+  change24h: number | null;
   currency: string;
   unit: string;
   source: string;
