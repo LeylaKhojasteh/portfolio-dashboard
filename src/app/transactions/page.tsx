@@ -6,6 +6,7 @@ import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { useLocale, useTranslate } from "@/components/layout/locale-provider";
 import { usePortfolio } from "@/components/layout/portfolio-provider";
 import { formatNumber } from "@/lib/format";
+import { isUsdtAssetName } from "@/lib/usdt";
 import {
   deleteTransaction,
   getTransactions,
@@ -32,11 +33,93 @@ function dateText(tx: TransactionApiDto): string {
   return tx.transactionDate ? tx.transactionDate.slice(0, 19).replace("T", " ") : "—";
 }
 
+function numeric(value: string | null): number | null {
+  if (value === null || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 function amountText(tx: TransactionApiDto): string {
-  if (tx.monetaryAmount === null) return "—";
-  const currency = tx.priceCurrency ?? "";
-  const digits = currency === "TOMAN" ? 0 : 2;
-  return `${formatNumber(Number(tx.monetaryAmount), { digits })}${currency ? ` ${currency}` : ""}`;
+  const recorded = numeric(tx.monetaryAmount);
+  if (recorded !== null) {
+    const currency = tx.priceCurrency ?? "";
+    return `${formatNumber(recorded, { digits: currency === "TOMAN" ? 0 : 2 })}${currency ? ` ${currency}` : ""}`;
+  }
+  // Legacy external rows still have an unambiguous projected value.
+  if (tx.value !== null) {
+    const currency = tx.valueCurrency ?? "";
+    return `${formatNumber(tx.value, { digits: currency === "TOMAN" ? 0 : 2 })}${currency ? ` ${currency}` : ""}`;
+  }
+  return "—";
+}
+
+/**
+ * The one number shown in the list. The stored/projected amount wins; legacy
+ * BUY/SELL rows get a clearly-marked derived value. Transfers are units-only,
+ * with an approximate value as a secondary line.
+ */
+function displayCurrency(tx: TransactionApiDto): string {
+  if (tx.priceCurrency) return tx.priceCurrency;
+  if (tx.valueCurrency) return tx.valueCurrency;
+  if (isUsdtAssetName(tx.asset)) {
+    const price = numeric(tx.pricePerUnit);
+    return price !== null && price > 1000 ? "TOMAN" : "USD";
+  }
+  return tx.nativeCurrency;
+}
+
+function primaryAmount(tx: TransactionApiDto): {
+  text: string;
+  subtext: string | null;
+  derived: boolean;
+} {
+  const qty = numeric(tx.quantity);
+  const price = numeric(tx.pricePerUnit);
+  const currency = displayCurrency(tx);
+
+  if (tx.transactionType === "TRANSFER") {
+    const text = qty === null ? "—" : `${dash(tx.quantity)} ${tx.assetDisplayName}`;
+    let subtext: string | null = null;
+    if (qty !== null) {
+      if (price !== null) {
+        subtext = `≈ ${formatNumber(qty * price, { digits: currency === "TOMAN" ? 0 : 2 })}${currency ? ` ${currency}` : ""}`;
+      } else if (isUsdtAssetName(tx.asset)) {
+        subtext = `≈ ${formatNumber(qty, { digits: 2 })} USD`;
+      }
+    }
+    return { text, subtext, derived: subtext !== null };
+  }
+
+  if (tx.monetaryAmount !== null || tx.value !== null) {
+    return { text: amountText(tx), subtext: null, derived: false };
+  }
+
+  const type = tx.transactionType;
+  if ((type === "BUY" || type === "SELL") && qty !== null) {
+    if (price !== null) {
+      return {
+        text: `~ ${formatNumber(qty * price, { digits: currency === "TOMAN" ? 0 : 2 })}${currency ? ` ${currency}` : ""}`,
+        subtext: null,
+        derived: true,
+      };
+    }
+    if (isUsdtAssetName(tx.asset)) {
+      return { text: `~ ${formatNumber(qty, { digits: 2 })} USD`, subtext: null, derived: true };
+    }
+    if (tx.nativeCurrency === "TOMAN") {
+      return { text: `~ ${formatNumber(qty, { digits: 0 })} TOMAN`, subtext: null, derived: true };
+    }
+  }
+
+  if ((type === "DEPOSIT" || type === "WITHDRAW") && qty !== null) {
+    return {
+      text: `~ ${formatNumber(qty, { digits: currency === "TOMAN" ? 0 : 2 })}${currency ? ` ${currency}` : ""}`,
+      subtext: null,
+      derived: true,
+    };
+  }
+
+  return { text: "—", subtext: null, derived: false };
 }
 
 function priceText(tx: TransactionApiDto): string {
@@ -45,8 +128,10 @@ function priceText(tx: TransactionApiDto): string {
 }
 
 function feeText(tx: TransactionApiDto): string {
-  if (tx.fee === null) return "—";
-  return `${tx.fee}${tx.feeCurrency ? ` ${tx.feeCurrency}` : ""}`;
+  const fee = numeric(tx.fee);
+  if (fee === null) return "—";
+  const currency = tx.feeCurrency ?? "";
+  return `${formatNumber(fee, { digits: currency === "TOMAN" ? 0 : 2 })}${currency ? ` ${currency}` : ""}`;
 }
 
 function locationsText(tx: TransactionApiDto): string {
@@ -98,6 +183,8 @@ function TransactionMeta({ tx }: { tx: TransactionApiDto }) {
       <div><dt className="text-ink-faint">fee</dt><dd className="numeric text-ink-muted">{feeText(tx)}</dd></div>
       <div><dt className="text-ink-faint">price_currency</dt><dd className="text-ink-muted">{dash(tx.priceCurrency)}</dd></div>
       <div><dt className="text-ink-faint">fee_currency</dt><dd className="text-ink-muted">{dash(tx.feeCurrency)}</dd></div>
+      <div><dt className="text-ink-faint">from_location</dt><dd className="text-ink-muted">{dash(tx.fromLocation)}</dd></div>
+      <div><dt className="text-ink-faint">to_location</dt><dd className="text-ink-muted">{dash(tx.toLocation)}</dd></div>
       <div><dt className="text-ink-faint">is_external</dt><dd className="text-ink-muted">{tx.isExternal === null ? "—" : tx.isExternal ? t("tx.yes") : t("tx.no")}</dd></div>
       <div><dt className="text-ink-faint">quantity (stored)</dt><dd className="numeric text-ink-muted">{dash(tx.quantity)}</dd></div>
       <div><dt className="text-ink-faint">quantity_kind</dt><dd className="text-ink-muted">{dash(tx.quantityKind)}</dd></div>
@@ -256,6 +343,7 @@ function TransactionsPageContent() {
           <ul className="divide-y divide-line-soft lg:hidden">
             {rows.map((tx) => {
               const isOpen = expanded.has(tx.id);
+              const primary = primaryAmount(tx);
               return (
                 <li key={tx.id}>
                   <div className="flex items-start gap-3 px-4 py-3">
@@ -269,15 +357,22 @@ function TransactionsPageContent() {
                         </span>
                       </div>
                       <p className="numeric mt-1 text-[10.5px] text-ink-faint">{dateText(tx)}</p>
-                      <p className="numeric mt-2 text-[13px] font-semibold text-ink">{amountText(tx)}</p>
-                      <p className="mt-0.5 text-[10.5px] text-ink-muted">
-                        {tx.units === null ? null : (
-                          <span className="numeric">
-                            {t("tx.units")}: {tx.units} ·{" "}
-                          </span>
-                        )}
-                        <span>{locationsText(tx)}</span>
+                      <p
+                        className="numeric mt-2 text-[13px] font-semibold text-ink"
+                        title={primary.derived ? t("tx.derivedHint") : undefined}
+                      >
+                        {primary.text}
                       </p>
+                      {primary.subtext ? (
+                        <p className="numeric mt-0.5 text-[10.5px] text-ink-faint">{primary.subtext}</p>
+                      ) : null}
+                      {tx.fromLocation || tx.toLocation ? (
+                        <p className="mt-0.5 text-[10.5px] text-ink-muted">{locationsText(tx)}</p>
+                      ) : tx.notes ? (
+                        <p className="mt-0.5 truncate text-[10.5px] text-ink-muted" title={tx.notes}>
+                          {tx.notes}
+                        </p>
+                      ) : null}
                     </div>
                     <button
                       type="button"
@@ -316,18 +411,16 @@ function TransactionsPageContent() {
           </ul>
 
           <div className="hidden overflow-x-auto lg:block">
-          <table className="w-full min-w-[1100px] border-collapse text-start">
+          <table className="w-full min-w-[1000px] border-collapse text-start">
             <thead>
               <tr className="border-b border-line bg-surface-sunken/60">
                 <th scope="col" className="th-eyebrow w-8 px-2 py-1" />
                 <th scope="col" className="th-eyebrow px-3 py-1 text-start whitespace-nowrap">{t("tx.colDate")}</th>
-                <th scope="col" className="th-eyebrow px-3 py-1 text-start whitespace-nowrap">{t("tx.colAsset")}</th>
+                <th scope="col" className="th-eyebrow px-3 py-1 text-start whitespace-nowrap">{t("tx.asset")}</th>
                 <th scope="col" className="th-eyebrow px-3 py-1 text-start whitespace-nowrap">{t("tx.type")}</th>
-                <th scope="col" className="th-eyebrow px-3 py-1 text-end whitespace-nowrap">{t("tx.monetaryAmount")}</th>
+                <th scope="col" className="th-eyebrow px-3 py-1 text-end whitespace-nowrap">{t("tx.colAmountUnits")}</th>
                 <th scope="col" className="th-eyebrow px-3 py-1 text-end whitespace-nowrap">{t("tx.unitPrice")}</th>
-                <th scope="col" className="th-eyebrow px-3 py-1 text-end whitespace-nowrap">{t("tx.units")}</th>
                 <th scope="col" className="th-eyebrow px-3 py-1 text-end whitespace-nowrap">{t("tx.fee")}</th>
-                <th scope="col" className="th-eyebrow px-3 py-1 text-start whitespace-nowrap">{t("tx.fromLocation")} → {t("tx.toLocation")}</th>
                 <th scope="col" className="th-eyebrow px-3 py-1 text-start whitespace-nowrap">{t("tx.notes")}</th>
                 <th scope="col" className="th-eyebrow px-3 py-1 text-end whitespace-nowrap">{t("tx.actions")}</th>
               </tr>
@@ -335,6 +428,7 @@ function TransactionsPageContent() {
             <tbody>
               {rows.map((tx) => {
                 const isOpen = expanded.has(tx.id);
+                const primary = primaryAmount(tx);
                 return (
                   <Fragment key={tx.id}>
                     <tr className="border-b border-line-soft last:border-b-0">
@@ -352,20 +446,34 @@ function TransactionsPageContent() {
                       <td className="numeric px-3 py-2 text-[11px] whitespace-nowrap text-ink-muted">
                         {dateText(tx)}
                       </td>
-                      <td className="px-3 py-2 text-[11px] font-medium whitespace-nowrap text-ink">{tx.assetDisplayName}</td>
-                      <td className="px-3 py-2 text-[11px] whitespace-nowrap text-ink-muted">{typeLabel(tx.transactionType)}</td>
-                      <td className="numeric px-3 py-2 text-end text-[11px] whitespace-nowrap text-ink">
-                        {amountText(tx)}
+                      <td className="px-3 py-2 text-[11px] text-ink">
+                        <div className="font-medium">{tx.assetDisplayName}</div>
+                        {tx.fromLocation || tx.toLocation ? (
+                          <p className="mt-0.5 text-[10px] text-ink-faint">{locationsText(tx)}</p>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-2 text-[11px] whitespace-nowrap text-ink-muted">
+                        {typeLabel(tx.transactionType)}
+                      </td>
+                      <td
+                        className="numeric px-3 py-2 text-end text-[11px] whitespace-nowrap text-ink"
+                        title={primary.derived ? t("tx.derivedHint") : undefined}
+                      >
+                        <div>{primary.text}</div>
+                        {primary.subtext ? (
+                          <div className="text-[10px] font-normal text-ink-faint">{primary.subtext}</div>
+                        ) : null}
                       </td>
                       <td className="numeric px-3 py-2 text-end text-[11px] whitespace-nowrap text-ink-muted">
                         {priceText(tx)}
                       </td>
-                      <td className="numeric px-3 py-2 text-end text-[11px] whitespace-nowrap text-ink">{dash(tx.units)}</td>
                       <td className="numeric px-3 py-2 text-end text-[11px] whitespace-nowrap text-ink-muted">
                         {feeText(tx)}
                       </td>
-                      <td className="px-3 py-2 text-[11px] whitespace-nowrap text-ink-muted">{locationsText(tx)}</td>
-                      <td className="max-w-[220px] truncate px-3 py-2 text-[11px] text-ink-muted" title={tx.notes ?? undefined}>
+                      <td
+                        className="max-w-[220px] truncate px-3 py-2 text-[11px] text-ink-muted"
+                        title={tx.notes ?? undefined}
+                      >
                         {dash(tx.notes)}
                       </td>
                       <td className="px-3 py-2 text-end whitespace-nowrap">
@@ -384,7 +492,7 @@ function TransactionsPageContent() {
                     </tr>
                     {isOpen ? (
                       <tr key={`${tx.id}-details`} className="border-b border-line-soft bg-surface-sunken/40">
-                        <td colSpan={11} className="px-4 py-2">
+                        <td colSpan={9} className="px-4 py-2">
                           <TransactionMeta tx={tx} />
                         </td>
                       </tr>

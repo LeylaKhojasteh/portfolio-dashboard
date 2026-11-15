@@ -3,8 +3,12 @@ import { ensureOk } from "@/lib/api-client/error";
 export interface TransactionApiDto {
   id: number;
   assetId: number;
+  /** Raw asset name (used to identify USDT explicitly). */
+  asset: string;
   /** Translated asset name only — never includes the location. */
   assetDisplayName: string;
+  /** Asset valuation currency (not necessarily the payment currency). */
+  nativeCurrency: string;
   /** Translated generic storage category (Wallet / Exchange / Broker / Vault / Home). */
   location: string;
   type: "BUY" | "SELL" | "TRANSFER" | "DEPOSIT" | "WITHDRAW";

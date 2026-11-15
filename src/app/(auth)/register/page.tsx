@@ -7,6 +7,7 @@ import { AuthCard, AuthInput, AuthButton, AuthMessage } from "@/components/auth/
 import { useTranslate } from "@/components/layout/locale-provider";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { AUTH_NETWORK_ERROR, authErrorText } from "@/lib/auth/auth-error-text";
 
 export default function RegisterPage() {
   const t = useTranslate();
@@ -35,7 +36,7 @@ export default function RegisterPage() {
         options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=/` },
       });
       if (signUpError) {
-        setError(t("auth.genericError"));
+        setError(authErrorText(signUpError, t("auth.genericError")));
         return;
       }
       // With email confirmation enabled there is no session yet.
@@ -46,7 +47,7 @@ export default function RegisterPage() {
       }
       setDone(true);
     } catch {
-      setError(isSupabaseConfigured() ? t("auth.genericError") : t("auth.notConfigured"));
+      setError(isSupabaseConfigured() ? AUTH_NETWORK_ERROR : t("auth.notConfigured"));
     } finally {
       setBusy(false);
     }

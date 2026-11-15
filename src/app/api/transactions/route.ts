@@ -118,6 +118,7 @@ export async function GET(request: Request) {
         quantityKind: tx.quantity_kind,
         // Related display fields (asset_id name is scoped by the query).
         asset: assetName,
+        nativeCurrency: related?.native_currency ?? "USD",
         assetDisplayName: translateAssetName(assetName, language),
         location: translateLocation(assetLocation, language),
         toAssetName: tx.to_asset_id != null ? toAssetNames.get(tx.to_asset_id) ?? null : null,

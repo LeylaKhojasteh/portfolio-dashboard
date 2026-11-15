@@ -7,6 +7,7 @@ import { AuthCard, AuthInput, AuthButton, AuthMessage } from "@/components/auth/
 import { useTranslate } from "@/components/layout/locale-provider";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { AUTH_NETWORK_ERROR, authErrorText } from "@/lib/auth/auth-error-text";
 import { safeRedirectPath } from "@/lib/auth/safe-redirect";
 
 export default function LoginPage() {
@@ -37,13 +38,13 @@ export default function LoginPage() {
       const supabase = createSupabaseBrowserClient();
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) {
-        setError(t("auth.genericError"));
+        setError(authErrorText(signInError, t("auth.genericError")));
         return;
       }
       router.replace(next);
       router.refresh();
     } catch {
-      setError(isSupabaseConfigured() ? t("auth.genericError") : t("auth.notConfigured"));
+      setError(isSupabaseConfigured() ? AUTH_NETWORK_ERROR : t("auth.notConfigured"));
     } finally {
       setBusy(false);
     }

@@ -182,7 +182,7 @@ export function TransactionForm({
             <>
               <label className="flex flex-col gap-1">
                 <span className="text-[10.5px] font-medium text-ink-muted">
-                  {isExternal ? t("tx.capitalAmount") : t("tx.monetaryAmount")}
+                  {t("tx.monetaryAmount")}
                 </span>
                 <input
                   className={fieldClass}
@@ -193,6 +193,9 @@ export function TransactionForm({
                   disabled={busy}
                   required
                 />
+                {isExternal ? (
+                  <span className="text-[10px] text-ink-faint">{t("tx.capitalHint")}</span>
+                ) : null}
               </label>
 
               <div className="flex gap-2">
