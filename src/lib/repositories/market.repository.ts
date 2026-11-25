@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import type { MarketIndicatorDto } from "@/lib/dto/market.dto";
 import { cachedServer } from "@/lib/server-cache";
+import { toDateOnly } from "@/lib/date";
 
 export const marketRepository = {
   async getLatestMarketIndicators(): Promise<MarketIndicatorDto | null> {
@@ -20,6 +21,18 @@ export const marketRepository = {
         notes: indicator.notes,
       };
     }, 15_000);
+  },
+
+  /** Recorded USD→Toman rate on or before a valuation date. */
+  async getRateOnOrBefore(date: string): Promise<{ rate: number; date: string } | null> {
+    return cachedServer(`markets:rate-on:${date}`, async () => {
+      const indicator = await prisma.market_indicators.findFirst({
+        where: { indicator_date: { lte: new Date(`${date}T00:00:00.000Z`) } },
+        orderBy: { indicator_date: "desc" },
+      });
+      if (!indicator || Number(indicator.usd_to_toman) <= 0) return null;
+      return { rate: Number(indicator.usd_to_toman), date: toDateOnly(indicator.indicator_date) };
+    }, 30_000);
   },
 
   async getMarketIndicatorsHistory(limit = 100): Promise<MarketIndicatorDto[]> {

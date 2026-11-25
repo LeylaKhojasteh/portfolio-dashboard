@@ -4,6 +4,7 @@ import { computeAllocation } from "@/lib/valuation";
 import { toDateOnly } from "@/lib/date";
 import { rateAgeDays } from "@/lib/fx";
 import { resolveCurrentRate } from "@/lib/fx/current";
+import { marketRepository } from "@/lib/repositories/market.repository";
 import type { PortfolioAllocationItem } from "@/lib/dto/portfolio.dto";
 
 export type { PortfolioAllocationItem };
@@ -38,16 +39,9 @@ export interface PortfolioCalculationResult {
 export async function calculatePortfolio(
   portfolioId: number,
   language: Language = "EN",
+  basis: "current" | "valuation" = "current",
 ): Promise<PortfolioCalculationResult> {
-  const [assetsWithHoldings, rateSnapshot] = await Promise.all([
-    assetRepository.getAssetsWithLatestHolding(portfolioId, language),
-    resolveCurrentRate(),
-  ]);
-
-  // ONE current FX snapshot converts every recorded native value, then totals
-  // and allocation derive from those converted values (no double conversion).
-  const usdToToman = rateSnapshot.available ? rateSnapshot.rate : 0;
-  const rateDate = rateSnapshot.rateDate;
+  const assetsWithHoldings = await assetRepository.getAssetsWithLatestHolding(portfolioId, language);
 
   // Valuation date comes from each asset's OWN latest holding — not from the
   // min/max history (an old record must not make the latest dates look split),
@@ -57,6 +51,25 @@ export async function calculatePortfolio(
     .filter((date): date is string => date !== null);
   const valuationDate = latestDates.length ? latestDates.reduce((a, b) => (a > b ? a : b)) : null;
   const earliestLatest = latestDates.length ? latestDates.reduce((a, b) => (a < b ? a : b)) : null;
+
+  let rateSnapshot = await resolveCurrentRate();
+  if (basis === "valuation" && valuationDate) {
+    const recorded = await marketRepository.getRateOnOrBefore(valuationDate);
+    if (recorded) {
+      rateSnapshot = {
+        rate: recorded.rate,
+        source: "recorded:market_indicators@valuation",
+        rateDate: recorded.date,
+        stale: false,
+        available: true,
+      };
+    }
+  }
+
+  // ONE FX snapshot converts every recorded native value, then totals and
+  // allocation derive from those converted values (no double conversion).
+  const usdToToman = rateSnapshot.available ? rateSnapshot.rate : 0;
+  const rateDate = rateSnapshot.rateDate;
 
   const result = computeAllocation(
     assetsWithHoldings.map((asset) => ({

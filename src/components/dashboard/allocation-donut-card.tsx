@@ -9,7 +9,7 @@ import { formatNumber, formatUsdInCurrency } from "@/lib/format";
 import { AssetIcon } from "@/components/ui/asset-icon";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useEffect, useState } from "react";
-import { getAllocation, type AllocationSliceApiDto as Slice } from "@/lib/api-client/allocation";
+import { getAllocationSnapshot, type AllocationSnapshotDto } from "@/lib/api-client/allocation-snapshot";
 import { PortfolioEmptyNotice, RetryNotice } from "@/components/dashboard/portfolio-state";
 
 const AllocationDonutChart = dynamic(
@@ -28,10 +28,13 @@ export function AllocationDonutCard() {
   const { locale } = useLocale();
   const { currency, usdToTomanRate } = useDashboardPreferences();
   const { selectedId, loading: portfoliosLoading, error: listError, errorKind: listErrorKind, refresh: refreshPortfolios } = usePortfolio();
-  const money = (usd: number | null) =>
-    formatUsdInCurrency(usd, currency, usdToTomanRate, { compact: currency === "TOMAN" });
 
-  const [slices, setSlices] = useState<Slice[]>([]);
+  const [snapshot, setSnapshot] = useState<AllocationSnapshotDto | null>(null);
+  const slices = snapshot?.slices ?? [];
+  // This card values everything at the last recorded update, not at live FX.
+  const valuationRate = snapshot?.usdToTomanRate ?? usdToTomanRate;
+  const money = (usd: number | null) =>
+    formatUsdInCurrency(usd, currency, valuationRate, { compact: currency === "TOMAN" });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -43,10 +46,10 @@ export function AllocationDonutCard() {
     setLoading(true);
     setError(null);
 
-    getAllocation(selectedId, locale)
+    getAllocationSnapshot(selectedId, locale)
       .then((data) => {
         if (!cancelled) {
-          setSlices(data);
+          setSnapshot(data);
           setLoading(false);
         }
       })
@@ -104,7 +107,7 @@ export function AllocationDonutCard() {
       <CardHeader title={t("donut.title")} />
 
       <div className="px-4">
-        <AllocationDonutChart data={slices} currency={currency} rate={usdToTomanRate} />
+        <AllocationDonutChart data={slices} currency={currency} rate={valuationRate} />
       </div>
 
       <div className="mt-auto">

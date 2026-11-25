@@ -40,6 +40,7 @@ export function invalidateRequests(prefix: string): void {
 /** Any write to a portfolio invalidates every derived dashboard dataset. */
 export function invalidatePortfolioData(): void {
   invalidateRequests("allocation:");
+  invalidateRequests("allocation-snapshot:");
   invalidateRequests("analytics:");
   invalidateRequests("performance:");
 }
