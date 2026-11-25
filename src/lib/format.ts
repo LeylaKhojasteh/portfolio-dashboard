@@ -2,7 +2,7 @@ import type { Currency, TrendDirection } from "@/types";
 
 export const CURRENCY_SYMBOL: Record<Currency, string> = {
   USD: "$",
-  TOMAN: "T",
+  TOMAN: "تومان",
 };
 
 const plainFormatters = new Map<number, Intl.NumberFormat>();
@@ -40,9 +40,9 @@ export function formatUsd(value: number, options: NumberFormatOptions = {}): str
   return `${CURRENCY_SYMBOL.USD}${formatNumber(value, options)}`;
 }
 
-/** `₮128,838,000,000` — Toman reads better with a trailing unit. */
+/** `30,192,000 تومان` — Toman is always written in full, never `30.19M`. */
 export function formatToman(value: number, options: NumberFormatOptions = {}): string {
-  return `${formatNumber(value, options)} ${CURRENCY_SYMBOL.TOMAN}`;
+  return `${formatNumber(value, { ...options, compact: false })} ${CURRENCY_SYMBOL.TOMAN}`;
 }
 
 export function formatMoney(value: number, currency: Currency, options: NumberFormatOptions = {}): string {

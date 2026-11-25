@@ -39,7 +39,7 @@ function trendLabelText(card: KpiCardData, rangeLabel: string, t: ReturnType<typ
  */
 export function KpiCard({ card, rangeLabel, className }: KpiCardProps) {
   const t = useTranslate();
-  const compact = Math.abs(card.value) >= 100_000_000;
+  const compact = !card.fullValue && Math.abs(card.value) >= 100_000_000;
 
   return (
     <Card

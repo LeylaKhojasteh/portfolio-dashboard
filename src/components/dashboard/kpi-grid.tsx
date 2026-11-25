@@ -53,6 +53,8 @@ export function KpiGrid() {
       .then((data) => {
         if (!cancelled) {
           const suffix = currency === "USD" ? "$" : "T";
+          const valuePrefix = currency === "USD" ? "$" : "";
+          const valueSuffix = currency === "USD" ? "" : " تومان";
           const usdValue = data.kpiCards.portfolioValueUsd;
           const tomanValue = data.kpiCards.portfolioValueToman;
           const primaryValue = currency === "USD" ? usdValue : tomanValue;
@@ -61,10 +63,12 @@ export function KpiGrid() {
             {
               id: "portfolio-value",
               titleKey: "kpi.portfolioValue",
-              prefix: suffix,
+              prefix: valuePrefix,
+              suffix: valueSuffix,
               value: primaryValue ?? 0,
               displayValue: primaryValue === null ? "—" : undefined,
               precision: 0,
+              fullValue: currency === "TOMAN",
               // No reliable previous value is available: the trend stays unknown.
               trend: null,
               trendLabel: primaryComplete ? trendLabel() : { kind: "partialCoverage" },
@@ -74,10 +78,12 @@ export function KpiGrid() {
             {
               id: "portfolio-value-toman",
               titleKey: "kpi.portfolioValueToman",
-              prefix: "T",
+              prefix: "",
+              suffix: " تومان",
               value: tomanValue ?? 0,
               displayValue: tomanValue === null ? "—" : undefined,
               precision: 0,
+              fullValue: true,
               trend: null,
               trendLabel: data.kpiCards.tomanComplete ? trendLabel() : { kind: "partialCoverage" },
               sparkline: data.portfolio.map((p) => p.portfolioValue),
@@ -111,7 +117,7 @@ export function KpiGrid() {
             {
               id: "usd-toman-rate",
               titleKey: "kpi.usdTomanRate",
-              suffix: " TOMAN",
+              suffix: " تومان",
               value: data.kpiCards.usdTomanRate ?? 0,
               displayValue: data.kpiCards.usdTomanRate === null ? "—" : undefined,
               precision: 0,

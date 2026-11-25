@@ -105,6 +105,8 @@ export interface KpiCardData {
   value: number;
   /** Decimal places for the main value. */
   precision?: number;
+  /** Keep the full number with separators instead of a compact `M`/`B` form. */
+  fullValue?: boolean;
   /** When set, rendered verbatim instead of the numeric value (e.g. an em dash). */
   displayValue?: string;
   /** Signed percentage change for the selected window, or null when unknown. */
