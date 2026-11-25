@@ -111,7 +111,7 @@ export function AllocationDonutCard() {
       </div>
 
       <div className="mt-auto">
-        <div className="grid grid-cols-[minmax(0,1fr)_56px_42px_64px] items-center gap-2 border-t border-line-soft px-4 py-1">
+        <div className="grid grid-cols-[minmax(0,1fr)_44px_38px_minmax(118px,auto)] items-center gap-2 border-t border-line-soft px-4 py-1">
           <span className="th-eyebrow">{t("donut.colAsset")}</span>
           <span className="th-eyebrow">{t("donut.colLocation")}</span>
           <span className="th-eyebrow text-end">{t("donut.colWeight")}</span>
@@ -122,7 +122,7 @@ export function AllocationDonutCard() {
             <li
               key={slice.assetId}
               title={slice.location ? `${slice.label} · ${slice.location}` : slice.label}
-              className="grid grid-cols-[minmax(0,1fr)_56px_42px_64px] items-center gap-2 px-4 py-1 transition-colors hover:bg-accent-soft/50"
+              className="grid grid-cols-[minmax(0,1fr)_44px_38px_minmax(118px,auto)] items-center gap-2 px-4 py-1 transition-colors hover:bg-accent-soft/50"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <AssetIcon assetId={slice.id as PaletteKey} size={16} />
@@ -136,7 +136,7 @@ export function AllocationDonutCard() {
               <span className="numeric text-end text-[11px] text-ink-muted">
                 {formatNumber(slice.percentage, { digits: 1 })}%
               </span>
-              <span className="numeric truncate text-end text-[11px] font-semibold tracking-tight text-ink">
+              <span className="numeric text-end whitespace-nowrap text-[11px] font-semibold tracking-tight text-ink">
                 {money(slice.value)}
               </span>
             </li>

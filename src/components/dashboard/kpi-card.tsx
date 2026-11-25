@@ -51,7 +51,14 @@ export function KpiCard({ card, rangeLabel, className }: KpiCardProps) {
       <h3 className="eyebrow line-clamp-1">{t(card.titleKey)}</h3>
 
       <div className="mt-2 flex items-end justify-between gap-2">
-        <p className="numeric flex min-w-0 items-baseline gap-0.5 text-[1.25rem] leading-none font-semibold tracking-tight text-ink">
+        <p
+          className={cx(
+            "numeric flex min-w-0 leading-none font-semibold tracking-tight text-ink",
+            card.fullValue
+              ? "flex-col items-start gap-0.5 text-[1.05rem]"
+              : "items-baseline gap-0.5 text-[1.25rem]",
+          )}
+        >
           {card.displayValue ? (
             card.displayValue
           ) : (
