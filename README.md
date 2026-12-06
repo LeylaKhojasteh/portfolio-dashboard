@@ -7,8 +7,6 @@
 ### Portfolio intelligence for crypto, equities and gold — priced in USD and Iranian Toman.
 
 <p>
-  <a href=""><strong>Live demo</strong></a>
-  &nbsp;·&nbsp;
   <a href="#features">Features</a>
   &nbsp;·&nbsp;
   <a href="#getting-started">Getting started</a>
@@ -17,7 +15,6 @@
 </p>
 
 [![CI](https://github.com/LeylaKhojasteh/portfolio-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/LeylaKhojasteh/portfolio-dashboard/actions/workflows/ci.yml)
-[![Live demo](https://img.shields.io/badge/live-demo-2f523d?style=flat-square)]()
 [![License: MIT](https://img.shields.io/badge/license-MIT-c9a227?style=flat-square)](LICENSE)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square)](https://nextjs.org)
 [![Prisma 7](https://img.shields.io/badge/Prisma-7-2D3748?style=flat-square)](https://www.prisma.io)
@@ -25,13 +22,7 @@
 
 </div>
 
-<a href="">
-  <img src="docs/screenshots/dashboard-light-1920x1080.png" alt="Worthline dashboard showing portfolio value, allocation and performance" width="100%" />
-</a>
-
-<p align="center">
-  <sub>The hosted demo requires an account; the sign-in and onboarding screens are part of the product.</sub>
-</p>
+<img src="docs/screenshots/dashboard-light-1920x1080.png" alt="Worthline dashboard showing portfolio value, allocation and performance" width="100%" />
 
 ## Why Worthline
 
@@ -172,8 +163,8 @@ allocation, performance and tenant security.
 
 ## Deployment
 
-The live demo runs on Vercel. Configure the variables from the environment table
-in the hosting project, then apply migrations against the production database as
+The app deploys to Vercel. Configure the variables from the environment table in
+the hosting project, then apply migrations against the production database as
 part of the release:
 
 ```bash
