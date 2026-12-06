@@ -3,6 +3,15 @@
   "type": "module",
   "version": "0.1.0",
   "private": true,
+  "description": "Worthline - portfolio intelligence for crypto, equities and gold, priced in USD and Iranian Toman.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LeylaKhojasteh/portfolio-dashboard.git"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",

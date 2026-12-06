@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Worthline · Portfolio Intelligence",
   description:
-    "A high-fidelity prototype for tracking a crypto, equity and gold portfolio across USD and Toman.",
+    "Track crypto, equity, gold and cash portfolios across USD and Iranian Toman with explicit rates and honest, date-aware valuations.",
 };
 
 /** `viewportFit: cover` lets the app paint under the notch/home indicator so we

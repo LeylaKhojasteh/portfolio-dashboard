@@ -43,8 +43,8 @@ function completePoint(date, portfolioValue, performanceValue, netFlow = 0) {
 
 test("fx: converts 1 USD at the supplied rate and never uses a hard-coded 100000", () => {
   assert.equal(convertUsd(1, "TOMAN", RATE), 219_000);
-  assert.equal(formatUsdInCurrency(1, "TOMAN", RATE), "219,000 T");
-  assert.notEqual(formatUsdInCurrency(1, "TOMAN", RATE), "100,000 T");
+  assert.equal(formatUsdInCurrency(1, "TOMAN", RATE), "219,000 تومان");
+  assert.notEqual(formatUsdInCurrency(1, "TOMAN", RATE), "100,000 تومان");
 });
 
 test("fx: a value is converted exactly once", () => {
@@ -53,7 +53,7 @@ test("fx: a value is converted exactly once", () => {
     RATE,
   );
   assert.equal(result.holdings[0].valueUsd, 1);
-  assert.equal(formatUsdInCurrency(result.holdings[0].valueUsd, "TOMAN", RATE), "219,000 T");
+  assert.equal(formatUsdInCurrency(result.holdings[0].valueUsd, "TOMAN", RATE), "219,000 تومان");
 });
 
 test("fx: a missing rate yields null / em dash, never 0 or 1", () => {

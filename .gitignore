@@ -19,6 +19,19 @@
 
 # production
 /build
+/dist
+
+# generated Prisma client
+/src/generated/prisma
+
+# env files (keep the documented template)
+.env*
+!.env.example
+
+# build / archive artifacts
+*.tsbuildinfo
+next-env.d.ts
+*.zip
 
 # misc
 .DS_Store
@@ -30,17 +43,16 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
-
 # vercel
 .vercel
 
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-node_modules/
-dist/
-.env
-
-/src/generated/prisma
+# local editor and agent tooling (kept on disk, not versioned)
+.vscode/
+.idea/
+.kilo/
+.agents/
+.claude/
+.cursor/
+.devin/
+.windsurf/
+skills-lock.json
