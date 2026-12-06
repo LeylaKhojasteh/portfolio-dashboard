@@ -1,40 +1,51 @@
 <div align="center">
 
-<img src="public/logo/logo.png" alt="Worthline" width="72" height="72" />
+<img src="public/logo/logo.png" alt="Worthline logo" width="88" height="88" />
 
 # Worthline
 
-**Portfolio intelligence for crypto, equities and gold — priced in USD and Iranian Toman.**
+### Portfolio intelligence for crypto, equities and gold — priced in USD and Iranian Toman.
+
+<p>
+  <a href=""><strong>Live demo</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#features">Features</a>
+  &nbsp;·&nbsp;
+  <a href="#getting-started">Getting started</a>
+  &nbsp;·&nbsp;
+  <a href="#documentation">Documentation</a>
+</p>
 
 [![CI](https://github.com/LeylaKhojasteh/portfolio-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/LeylaKhojasteh/portfolio-dashboard/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
-[![Prisma](https://img.shields.io/badge/Prisma-7-2D3748)](https://www.prisma.io)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6)](https://www.typescriptlang.org)
+[![Live demo](https://img.shields.io/badge/live-demo-2f523d?style=flat-square)]()
+[![License: MIT](https://img.shields.io/badge/license-MIT-c9a227?style=flat-square)](LICENSE)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square)](https://nextjs.org)
+[![Prisma 7](https://img.shields.io/badge/Prisma-7-2D3748?style=flat-square)](https://www.prisma.io)
+[![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square)](https://www.typescriptlang.org)
 
 </div>
 
-![Worthline dashboard](docs/screenshots/dashboard-light-1920x1080.png)
+<a href="">
+  <img src="docs/screenshots/dashboard-light-1920x1080.png" alt="Worthline dashboard showing portfolio value, allocation and performance" width="100%" />
+</a>
 
-## Overview
+<p align="center">
+  <sub>The hosted demo requires an account; the sign-in and onboarding screens are part of the product.</sub>
+</p>
 
-Worthline is a full-stack portfolio dashboard for people who track mixed
-holdings — crypto, equities, gold and cash — across two currencies. It keeps the
-raw data honest: every valuation is anchored to an explicit FX rate and date,
-missing or stale data is shown as unknown instead of being silently coerced to
-zero, and every request is scoped to the signed-in owner.
+## Why Worthline
 
-The interface ships in English and Persian, with RTL layout, Jalali dates and
-Toman-first formatting.
+Most portfolio trackers quietly guess. Worthline does not.
 
-## Screenshots
-
-| English | فارسی |
-| --- | --- |
-| ![English dashboard](docs/screenshots/dashboard-light-1440x900.png) | ![داشبورد فارسی](docs/screenshots/dashboard-fa-1440x900.png) |
-
-Full-size captures: [English](docs/screenshots/dashboard-light-1920x1080.png) ·
-[فارسی](docs/screenshots/dashboard-fa-1920x1080.png)
+- **Every valuation has a date and a rate.** USD and Toman values are converted
+  with an explicit FX snapshot, never a hard-coded or assumed exchange rate.
+- **Unknown stays unknown.** Missing rates, stale quotes and ambiguous amounts
+  are surfaced as unknown — never coerced to zero or silently treated as USD.
+- **The ledger describes reality.** Deposits, withdrawals, transfers, buys,
+  sells, fees and quantity kinds are modelled explicitly, so external cash flow
+  is never mistaken for investment performance.
+- **Ownership is enforced per request.** Every private route resolves the signed-in
+  user and scopes data through `portfolio → owner`, not just by portfolio id.
 
 ## Features
 
@@ -43,7 +54,7 @@ Full-size captures: [English](docs/screenshots/dashboard-light-1920x1080.png) ·
 - **Multi-portfolio workspaces** — switch between portfolios without mixing
   data or ownership.
 - **Assets and holdings** — manual valuations with explicit dates and
-  currencies; per-asset history and freshness tracking.
+  currencies, per-asset history and freshness tracking.
 - **Transaction ledger** — `BUY`, `SELL`, `DEPOSIT`, `WITHDRAW` and `TRANSFER`
   with quantity kinds, fees, external-flow flags and derived unit/amount
   values.
@@ -52,23 +63,50 @@ Full-size captures: [English](docs/screenshots/dashboard-light-1920x1080.png) ·
 - **Live market data** — cached USD→Toman FX and asset quotes with explicit
   stale/failure states rather than fabricated prices.
 - **Authentication** — Supabase Auth for identity and sessions, Prisma for
-  application data, with idempotent user provisioning and tenant-scoped
-  repositories.
-- **Bilingual UI** — English and Persian dictionaries, RTL layout, Jalali dates,
-  and locale-aware number and currency formatting.
-- **Responsive shell** — desktop sidebar plus a mobile tab bar and compact
-  controls.
+  application data, with idempotent provisioning and tenant-scoped repositories.
+- **Bilingual interface** — English and Persian dictionaries, RTL layout, Jalali
+  dates, and locale-aware number and currency formatting.
+- **Responsive shell** — desktop sidebar, mobile tab bar and compact controls
+  designed for narrow screens.
+
+## Screenshots
+
+| English | فارسی |
+| :---: | :---: |
+| <img src="docs/screenshots/dashboard-light-1440x900.png" alt="English dashboard" width="480" /> | <img src="docs/screenshots/dashboard-fa-1440x900.png" alt="داشبورد فارسی" width="480" /> |
+
+Full-resolution captures: [English](docs/screenshots/dashboard-light-1920x1080.png) ·
+[فارسی](docs/screenshots/dashboard-fa-1920x1080.png)
 
 ## Tech stack
 
 | Layer | Choice |
 | --- | --- |
-| Framework | Next.js 16 (App Router, Route Handlers) |
+| Framework | Next.js 16 (App Router, Route Handlers, `proxy.ts` middleware) |
 | UI | React 19, Tailwind CSS 4, Recharts, Lucide |
 | Language | TypeScript 5 |
 | Data | PostgreSQL (Supabase), Prisma 7 with the `pg` driver adapter |
 | Auth | Supabase Auth + `@supabase/ssr` |
-| Tests | Node's built-in test runner with type-stripping |
+| Tests | Node's built-in test runner with type stripping |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B["Browser"] --> N["Next.js App Router"]
+    B --> A["Supabase Auth"]
+    A --> N
+    N --> R["Route handlers"]
+    R --> D["Services and repositories"]
+    D --> P["Prisma 7"]
+    P --> DB[("PostgreSQL / Supabase")]
+    R --> M["FX and quote providers"]
+```
+
+Domain logic lives in `src/lib` and stays independent of transport and UI. Route
+handlers validate input, resolve the caller's portfolio context, call a service
+or repository, and return DTOs. Client components consume the typed API layer in
+`src/lib/api-client`.
 
 ## Getting started
 
@@ -95,7 +133,7 @@ npx prisma migrate resolve --applied 0000_baseline
 npx prisma migrate deploy
 ```
 
-Finally, start the development server:
+Start the development server:
 
 ```bash
 npm run dev
@@ -128,6 +166,20 @@ Never commit real values. `.env.example` documents the full contract.
 | `npm test` | Run the unit and contract test suite. |
 | `npm run contract:emit` | Emit the Prisma data contract. |
 
+`npm test` runs **102** contract and unit tests covering FX conversion, unknown
+and stale data, date boundaries, transaction interpretation, quote parsing,
+allocation, performance and tenant security.
+
+## Deployment
+
+The live demo runs on Vercel. Configure the variables from the environment table
+in the hosting project, then apply migrations against the production database as
+part of the release:
+
+```bash
+npx prisma migrate deploy
+```
+
 ## Project structure
 
 ```text
@@ -156,6 +208,16 @@ docs/             Architecture, auth/tenancy and data-contract documentation
 - [Quotes](docs/quotes.md) — market-data providers, caching and failure states.
 - [Quantity baseline](docs/quantity-baseline.md) — units, monetary amounts and
   derived values.
+
+## Contributing
+
+Issues and pull requests are welcome. Before opening a PR, run:
+
+```bash
+npm run lint
+npx tsc --noEmit
+npm test
+```
 
 ## License
 
