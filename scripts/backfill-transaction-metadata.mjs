@@ -1,6 +1,6 @@
 /**
- * Owner-scoped, metadata-only correction of transaction columns for a selected portfolio
- * (the verified Default portfolio). NO financial values change.
+ * Owner-scoped, metadata-only correction of transaction columns for a selected
+ * portfolio. NO financial values change.
  *
  * Fills (only where currently NULL, never overwriting explicit metadata):
  *   price_currency : the asset's valid native_currency, for priced BUY/SELL and

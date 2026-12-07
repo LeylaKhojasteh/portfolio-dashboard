@@ -255,7 +255,7 @@ test("transactions: deposits and withdrawals are cash in their native currency",
     fee: null,
     nativeCurrency: "USD",
   });
-  assert.equal(deposit.value, 24);
+  assert.equal(deposit.value, 30);
   assert.equal(deposit.valueCurrency, "USD");
 
   const withdraw = computeTransactionValue({

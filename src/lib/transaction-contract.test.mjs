@@ -79,7 +79,7 @@ test("contract: validation failures return 400", () => {
   for (const body of bad) assert.equal(statusOf(() => parseNewTransactionInput(body)), 400, JSON.stringify(body));
 });
 
-test("value: a cash WITHDRAW — money quantity, derived grams", () => {
+test("value: a cash WITHDRAW — money quantity, derived units", () => {
   const v = computeTransactionValue({
     transactionType: "WITHDRAW",
     quantity: 4_000_000,
@@ -95,7 +95,7 @@ test("value: a cash WITHDRAW — money quantity, derived grams", () => {
   assert.ok(v.units !== null && Math.abs(v.units - 4_000_000 / 20_000_000) < 1e-12, "units derived");
 });
 
-test("value: a units-quantity BUY — units quantity, amount = units × price", () => {
+test("value: a units-quantity BUY — amount = units × price", () => {
   const v = computeTransactionValue({
     transactionType: "BUY",
     quantity: 10,
@@ -111,7 +111,7 @@ test("value: a units-quantity BUY — units quantity, amount = units × price", 
   assert.equal(v.units, 10);
 });
 
-test("value: a units-quantity BUY — unchanged units × price", () => {
+test("value: a units-quantity BUY keeps its units", () => {
   const v = computeTransactionValue({
     transactionType: "BUY",
     quantity: 5,

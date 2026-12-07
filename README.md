@@ -22,8 +22,6 @@
 
 </div>
 
-<img src="docs/screenshots/dashboard-light-1920x1080.png" alt="Worthline dashboard showing portfolio value, allocation and performance" width="100%" />
-
 ## Why Worthline
 
 Most portfolio trackers quietly guess. Worthline does not.
@@ -59,15 +57,6 @@ Most portfolio trackers quietly guess. Worthline does not.
   dates, and locale-aware number and currency formatting.
 - **Responsive shell** — desktop sidebar, mobile tab bar and compact controls
   designed for narrow screens.
-
-## Screenshots
-
-| English | فارسی |
-| :---: | :---: |
-| <img src="docs/screenshots/dashboard-light-1440x900.png" alt="English dashboard" width="480" /> | <img src="docs/screenshots/dashboard-fa-1440x900.png" alt="داشبورد فارسی" width="480" /> |
-
-Full-resolution captures: [English](docs/screenshots/dashboard-light-1920x1080.png) ·
-[فارسی](docs/screenshots/dashboard-fa-1920x1080.png)
 
 ## Tech stack
 
@@ -209,6 +198,12 @@ npm run lint
 npx tsc --noEmit
 npm test
 ```
+
+## Privacy
+
+This public repository contains code and generic architecture documentation
+only. Owner-specific captures, transaction mappings and portfolio data are kept
+out of version control.
 
 ## License
 

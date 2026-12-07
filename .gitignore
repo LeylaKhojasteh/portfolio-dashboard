@@ -56,3 +56,9 @@ yarn-error.log*
 .devin/
 .windsurf/
 skills-lock.json
+
+# owner-specific data scripts and portfolio captures (kept locally, never published)
+/docs/screenshots/
+/scripts/backfill-legacy-transactions.mjs
+/scripts/correct-confirmed-transactions.mjs
+/scripts/correct-confirmed-transactions-2.mjs

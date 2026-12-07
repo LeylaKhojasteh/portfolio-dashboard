@@ -69,10 +69,9 @@ destination configured, no production evidence):
 The owner-dependent backfill is **not** a migration; it is the standalone,
 dry-run-by-default `scripts/backfill-default-portfolio.mjs`.
 
-Data preservation verified: assets unchanged, asset_holdings unchanged (sum
-[redacted]; dates [redacted dates]), transactions unchanged, market_indicators
-2→2. a later holding keeps its recorded date and amount. Only `assets.portfolio_id`
-(all NULL) and the new auth tables were added. `prisma migrate status`: up to
+Data preservation is checked by the migration and verification scripts. The
+migrations only add the auth tables and `assets.portfolio_id`; they do not
+rewrite existing financial rows. `prisma migrate status` should report up to
 date.
 
 ## Email link responsibilities (exactly one per template)
