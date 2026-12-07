@@ -25,14 +25,6 @@
 
 </div>
 
-<a href="https://portfolio-dashboard-ven17.vercel.app">
-  <img src="docs/screenshots/dashboard-light-1920x1080.png" alt="Worthline dashboard showing portfolio value, allocation and performance" width="100%" />
-</a>
-
-<p align="center">
-  <sub>Demo workspace with sample data. Sign in or create an account to use the app.</sub>
-</p>
-
 ## Why Worthline
 
 Most portfolio trackers quietly guess. Worthline does not.
@@ -73,10 +65,7 @@ Most portfolio trackers quietly guess. Worthline does not.
 
 | English | فارسی |
 | :---: | :---: |
-| <img src="docs/screenshots/dashboard-light-1440x900.png" alt="English dashboard" width="480" /> | <img src="docs/screenshots/dashboard-fa-1440x900.png" alt="داشبورد فارسی" width="480" /> |
-
-Full-resolution captures: [English](docs/screenshots/dashboard-light-1920x1080.png) ·
-[فارسی](docs/screenshots/dashboard-fa-1920x1080.png)
+| <a href="docs/screenshots/dashboard-light-1920x1080.png"><img src="docs/screenshots/dashboard-light-1440x900.png" alt="English dashboard" width="480" /></a> | <a href="docs/screenshots/dashboard-fa-1920x1080.png"><img src="docs/screenshots/dashboard-fa-1440x900.png" alt="داشبورد فارسی" width="480" /></a> |
 
 ## Tech stack
 
