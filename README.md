@@ -163,6 +163,7 @@ Never commit real values. `.env.example` documents the full contract.
 | `npm run build` | Generate the Prisma client and build for production. |
 | `npm start` | Serve the production build. |
 | `npm run lint` | Run ESLint. |
+| `npm run typecheck` | Generate Next.js route types and run TypeScript. |
 | `npm test` | Run the unit and contract test suite. |
 | `npm run contract:emit` | Emit the Prisma data contract. |
 
@@ -215,7 +216,7 @@ Issues and pull requests are welcome. Before opening a PR, run:
 
 ```bash
 npm run lint
-npx tsc --noEmit
+npm run typecheck
 npm test
 ```
 
