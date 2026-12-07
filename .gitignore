@@ -57,8 +57,7 @@ yarn-error.log*
 .windsurf/
 skills-lock.json
 
-# owner-specific data scripts and portfolio captures (kept locally, never published)
-/docs/screenshots/
+# owner-specific data scripts (kept locally, never published)
 /scripts/backfill-legacy-transactions.mjs
 /scripts/correct-confirmed-transactions.mjs
 /scripts/correct-confirmed-transactions-2.mjs

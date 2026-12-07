@@ -7,6 +7,8 @@
 ### Portfolio intelligence for crypto, equities and gold — priced in USD and Iranian Toman.
 
 <p>
+  <a href="https://portfolio-dashboard-ven17.vercel.app"><strong>Live demo</strong></a>
+  &nbsp;·&nbsp;
   <a href="#features">Features</a>
   &nbsp;·&nbsp;
   <a href="#getting-started">Getting started</a>
@@ -15,12 +17,21 @@
 </p>
 
 [![CI](https://github.com/LeylaKhojasteh/portfolio-dashboard/actions/workflows/ci.yml/badge.svg)](https://github.com/LeylaKhojasteh/portfolio-dashboard/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/live-demo-2f523d?style=flat-square)](https://portfolio-dashboard-ven17.vercel.app)
 [![License: MIT](https://img.shields.io/badge/license-MIT-c9a227?style=flat-square)](LICENSE)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=flat-square)](https://nextjs.org)
 [![Prisma 7](https://img.shields.io/badge/Prisma-7-2D3748?style=flat-square)](https://www.prisma.io)
 [![TypeScript 5](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square)](https://www.typescriptlang.org)
 
 </div>
+
+<a href="https://portfolio-dashboard-ven17.vercel.app">
+  <img src="docs/screenshots/dashboard-light-1920x1080.png" alt="Worthline dashboard showing portfolio value, allocation and performance" width="100%" />
+</a>
+
+<p align="center">
+  <sub>Demo workspace with sample data. Sign in or create an account to use the app.</sub>
+</p>
 
 ## Why Worthline
 
@@ -57,6 +68,15 @@ Most portfolio trackers quietly guess. Worthline does not.
   dates, and locale-aware number and currency formatting.
 - **Responsive shell** — desktop sidebar, mobile tab bar and compact controls
   designed for narrow screens.
+
+## Screenshots
+
+| English | فارسی |
+| :---: | :---: |
+| <img src="docs/screenshots/dashboard-light-1440x900.png" alt="English dashboard" width="480" /> | <img src="docs/screenshots/dashboard-fa-1440x900.png" alt="داشبورد فارسی" width="480" /> |
+
+Full-resolution captures: [English](docs/screenshots/dashboard-light-1920x1080.png) ·
+[فارسی](docs/screenshots/dashboard-fa-1920x1080.png)
 
 ## Tech stack
 
@@ -202,8 +222,8 @@ npm test
 ## Privacy
 
 This public repository contains code and generic architecture documentation
-only. Owner-specific captures, transaction mappings and portfolio data are kept
-out of version control.
+only. All screenshots use sample data; owner-specific captures, transaction
+mappings and portfolio data are kept out of version control.
 
 ## License
 
